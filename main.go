@@ -24,12 +24,14 @@ import (
 	"os"
 	"os/signal"
 	"path"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
 
+	"porchlight/push"
 	"porchlight/town"
 	"porchlight/ws"
 )
@@ -94,6 +96,11 @@ func main() {
 	s := &server{t: t, proxy: *proxy, domain: *domain, perIP: *perIP, max: *max, ips: map[string]int{}}
 	s.name.Store(t.St.Name)
 	s.loadFiles()
+	if k, err := push.LoadKey(filepath.Join(*data, "push.pem")); err != nil {
+		log.Printf("notifications are off: %v", err)
+	} else {
+		s.notifications(k)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -236,8 +243,13 @@ func (s *server) file(w http.ResponseWriter, r *http.Request) {
 	h.Set("Permissions-Policy", "camera=(), geolocation=(), microphone=(self)")
 	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ws: wss:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
 	h.Set("Cache-Control", "no-cache")
-	if p == "index.html" { // the town's own name in the title and link previews
-		b := bytes.ReplaceAll(a.b, []byte("{{TOWN}}"), []byte(html.EscapeString(s.name.Load().(string))))
+	if p == "index.html" || p == "app.webmanifest" { // the town's own name in the title, link previews and home screen
+		name := html.EscapeString(s.name.Load().(string))
+		if p != "index.html" {
+			j, _ := json.Marshal(s.name.Load())
+			name = strings.Trim(string(j), `"`)
+		}
+		b := bytes.ReplaceAll(a.b, []byte("{{TOWN}}"), []byte(name))
 		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
 		return
 	}
@@ -288,6 +300,41 @@ func (s *server) watchGates(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		}
+	}
+}
+
+// notifications sends from a queue, so a slow push service never holds up the
+// town. If the queue is full the news is dropped: late news is not worth having.
+func (s *server) notifications(k *push.Key) {
+	type job struct {
+		h   string
+		sub town.Sub
+		msg []byte
+	}
+	q := make(chan job, 1000)
+	subject := "https://github.com/lostfile1/porchlight"
+	if s.domain != "" {
+		subject = "https://" + s.domain
+	}
+	s.t.VAPID = k.Public
+	s.t.CheckSub = func(x town.Sub) bool { return push.Allowed(x.E) && push.ValidKeys(x.P, x.A) }
+	s.t.Push = func(h string, x town.Sub, msg []byte) {
+		select {
+		case q <- job{h, x, msg}:
+		default:
+		}
+	}
+	for range 4 {
+		go func() {
+			for j := range q {
+				gone, err := k.Send(context.Background(), j.sub.E, j.sub.P, j.sub.A, subject, j.msg)
+				if gone {
+					s.t.Do(func() { s.t.DropSub(j.h, j.sub.E) })
+				} else if err != nil {
+					log.Printf("a notification was not delivered: %v", err)
+				}
+			}
+		}()
 	}
 }
 
@@ -430,9 +477,9 @@ func (s *server) socket(w http.ResponseWriter, r *http.Request) {
 	nb := make([]byte, 16)
 	rand.Read(nb)
 	nonce := hex.EncodeToString(nb)
-	wall := ""
-	s.t.Wait(func() { wall = s.t.Peek() })
-	hello, _ := json.Marshal(map[string]any{"t": "hello", "nonce": nonce, "town": s.name.Load(), "here": s.here.Load(), "wall": wall, "v": version})
+	var wall, rules string
+	s.t.Wait(func() { wall, rules = s.t.Peek(), s.t.St.Rules })
+	hello, _ := json.Marshal(map[string]any{"t": "hello", "nonce": nonce, "town": s.name.Load(), "here": s.here.Load(), "wall": wall, "rules": rules, "v": version})
 	p.Send(hello, false)
 
 	b, bin, err := c.Read(20 * time.Second)
@@ -441,6 +488,7 @@ func (s *server) socket(w http.ResponseWriter, r *http.Request) {
 		Look                      town.Look
 		Pass                      *town.Signed
 		At                        int
+		Keep                      bool
 	}
 	if err != nil || bin || json.Unmarshal(b, &j) != nil || j.T != "enter" {
 		bye("That did not look like a Porchlight client.")
@@ -455,7 +503,7 @@ func (s *server) socket(w http.ResponseWriter, r *http.Request) {
 	var me *town.Client
 	var why string
 	s.t.Wait(func() {
-		me, why = s.t.Join(p, town.JoinReq{Key: hex.EncodeToString(pub), Name: j.Name, Look: j.Look, Invite: j.Invite, At: j.At, IP: ip, Host: host, Pass: j.Pass})
+		me, why = s.t.Join(p, town.JoinReq{Key: hex.EncodeToString(pub), Name: j.Name, Look: j.Look, Invite: j.Invite, Keep: j.Keep, At: j.At, IP: ip, Host: host, Pass: j.Pass})
 	})
 	if me == nil {
 		if why == "" {

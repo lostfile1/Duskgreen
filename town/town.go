@@ -87,6 +87,10 @@ type Town struct {
 	ballLive bool
 	lines    []heard
 	HostCode string
+	VAPID    string                            // public key for notifications; empty when they are off
+	Push     func(h string, s Sub, msg []byte) // must not block
+	CheckSub func(Sub) bool
+	told     map[string]*bucket
 	spots    map[string]lastSpot
 	devices  map[string]string // any extra key -> that person's real key
 	salt     []byte
@@ -113,7 +117,7 @@ func New(store Store, now func() time.Time) (*Town, error) {
 		People: map[string]*Person{}, Homes: map[int]*Home{},
 		clients: map[uint16]*Client{}, byH: map[string]*Client{},
 		calls: make(chan func(), 1024), done: make(chan struct{}),
-		dirty: map[string]bool{}, gone: map[string]bool{}, byLot: map[int]*Home{}, devices: map[string]string{}, spots: map[string]lastSpot{}, salt: []byte("porchlight-ip")}
+		dirty: map[string]bool{}, gone: map[string]bool{}, byLot: map[int]*Home{}, devices: map[string]string{}, spots: map[string]lastSpot{}, told: map[string]*bucket{}, salt: []byte("porchlight-ip")}
 	files, err := store.Load()
 	if err != nil {
 		return nil, err
@@ -563,7 +567,8 @@ type JoinReq struct {
 	Name   string
 	Look   Look
 	Invite string
-	At     int // home to arrive at
+	Keep   bool // arriving on a new device: keep the name and look on file
+	At     int  // home to arrive at
 	IP     string
 	Host   string  // the address they reached us by
 	Pass   *Signed // from their home town, if they came through a gate
@@ -629,7 +634,9 @@ func (t *Town) Join(peer Peer, r JoinReq) (*Client, string) {
 	for i := range r.Look {
 		r.Look[i] %= 32
 	}
-	p.Name, p.Look = name, r.Look
+	if isNew || !r.Keep {
+		p.Name, p.Look = name, r.Look
+	}
 	if pass != nil {
 		if device != p.Key && t.devices[device] == "" {
 			t.devices[device] = p.Key
@@ -682,10 +689,10 @@ func (t *Town) Join(peer Peer, r JoinReq) (*Client, string) {
 		}
 	}
 	news, mail := p.News, p.Mail
-	w := obj{"t": "welcome", "id": c.ID, "h": h, "new": isNew, "now": now.UnixMilli(), "town": obj{"name": t.St.Name, "note": t.St.Note, "closed": t.St.Invite != ""},
+	w := obj{"t": "welcome", "id": c.ID, "h": h, "new": isNew, "now": now.UnixMilli(), "town": obj{"name": t.St.Name, "note": t.St.Note, "rules": t.St.Rules, "closed": t.St.Invite != ""},
 		"homes": homes, "people": people, "wall": pack4(t.St.Wall), "music": t.St.Music, "events": t.eventsView(c), "news": news, "mail": mail,
 		"lanterns": Lanterns, "score": t.St.Score, "ball": t.ball[:3], "echoes": t.echoesView(c), "away": now.Unix() - p.Seen, "blooms": p.Blooms,
-		"noecho": p.NoEcho, "role": p.Role, "home": p.Home, "thirsty": t.thirsty(c), "coins": p.Coins, "gates": t.St.Gates, "from": p.From, "apart": apart, "kinds": KindCount}
+		"noecho": p.NoEcho, "role": p.Role, "home": p.Home, "thirsty": t.thirsty(c), "vapid": t.VAPID, "quiet": p.Quiet, "subs": len(p.Subs), "coins": p.Coins, "gates": t.St.Gates, "from": p.From, "apart": apart, "kinds": KindCount}
 	if isNew {
 		w["away"] = 0
 	}
@@ -696,6 +703,11 @@ func (t *Town) Join(peer Peer, r JoinReq) (*Client, string) {
 	t.send(c, t.boardView(c))
 	t.send(c, t.runsView())
 	t.send(c, t.friendsView(c))
+	if now.Unix()-p.Seen > 1800 { // really arriving, not a flicker of the network
+		for f := range p.Friends {
+			t.tell(f, 1, p.Name+" is here", "Your friend just came into "+t.St.Name+".", 0)
+		}
+	}
 	p.News, p.Mail, p.Seen = nil, nil, now.Unix()
 	t.touch(p)
 	f := t.face(c)
@@ -886,6 +898,12 @@ func (t *Town) ring(now time.Time) {
 	keep := t.St.Events[:0:0]
 	changed := false
 	for _, e := range t.St.Events {
+		if !e.Soon && !e.Rang && e.When <= now.Unix()+900 {
+			e.Soon, changed = true, true
+			for h := range e.Going {
+				t.tell(h, 2, e.Title+" starts soon", "It begins in about fifteen minutes.", e.Home)
+			}
+		}
 		if !e.Rang && e.When <= now.Unix() {
 			e.Rang, changed = true, true
 			t.cast(obj{"t": "bell", "title": e.Title, "home": e.Home, "n": e.Name})
@@ -928,6 +946,11 @@ func (t *Town) sweep(now time.Time) {
 	for k, p := range t.People {
 		if !p.Trace && p.Home == 0 && p.Role == "" && len(p.Friends) == 0 && len(p.Blocks) == 0 && t.byH[k] == nil && now.Unix()-p.Seen > int64(ForgetAfter.Seconds()) {
 			t.forget(k)
+		}
+	}
+	for h, b := range t.told {
+		if now.Sub(b.last) > 24*time.Hour {
+			delete(t.told, h)
 		}
 	}
 	for h, s := range t.spots {

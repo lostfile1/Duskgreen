@@ -12,7 +12,8 @@ export function myKey() {
   if (!/^[0-9a-f]{64}$/.test(s || '')) { s = hex(nacl.randomBytes(32)); store.set('key', s); }
   return { seed: s, ...nacl.sign.keyPair.fromSeed(unhex(s)) };
 }
-export function setKey(code) { const s = code.replace(/[^0-9a-f]/gi, '').toLowerCase(); if (s.length !== 64) return false; store.set('key', s); return true; }
+// Finds the key in whatever was pasted, or in a whole saved key file.
+export function setKey(code) { const s = (code.match(/([0-9a-f]{8}-){7}[0-9a-f]{8}|\b[0-9a-f]{64}\b/i)?.[0] || '').replace(/-/g, '').toLowerCase(); if (s.length !== 64) return false; store.set('key', s); return true; }
 export const keyCode = () => myKey().seed.match(/.{8}/g).join('-');
 
 export class Net {

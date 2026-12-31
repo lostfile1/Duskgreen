@@ -5,7 +5,16 @@ homes, make things and trade them. Anyone can run a town, and towns connect to
 each other through gates, so a person keeps one identity across all of them.
 No company sits in the middle.
 
-This project was built with AI assistance.
+![People around the fire on the green, with the shared drawing wall behind](docs/green.jpg)
+
+| Take a free home | Build in it |
+|---|---|
+| ![A cottage with its porch light on](docs/home.jpg) | ![Furnishing a room](docs/build.jpg) |
+
+<img src="docs/phone.jpg" width="260" alt="The same town on a phone">
+
+The people in these pictures are test characters. This project was built with
+AI assistance.
 
 ## Run a town
 
@@ -27,17 +36,40 @@ in `porchlight-data`. Stop it with Ctrl+C.
 
 ### Put it on the internet
 
-Voice and VR only work over HTTPS (a browser rule). The easy way is Caddy,
-which gets certificates by itself:
+Voice, VR and notifications only work over HTTPS (a browser rule). On Linux
+with systemd, the installer does all of it: https certificates, starting with
+the computer, and restarting after a crash.
+
+    sudo ./install.sh --domain town.example.org --name "Hollow Pines"
+
+The name has to point at your computer, and ports 80 and 443 have to reach it.
+Leave out `--domain` for a town on your own network. Run it again with a newer
+download to upgrade; `--uninstall` removes it and keeps the town. If you
+already have a web server, use `--no-caddy` and forward to port 8420,
+WebSockets included.
+
+By hand, with Caddy:
 
     town.example.org {
-        reverse_proxy localhost:8420
+        reverse_proxy 127.0.0.1:8420
     }
 
     ./porchlight -addr 127.0.0.1:8420 -proxy -domain town.example.org
 
-To keep it running, use a systemd service with `Restart=always` and a
-`WorkingDirectory` that holds the data folder.
+### House rules
+
+Under **You**, the host can write rules that newcomers see and agree to before
+they come in, and that everyone sees again when they change.
+
+### Notifications
+
+People can choose to hear when a friend arrives, a plan is about to start, or
+someone leaves them a message, even with the page closed. The town sends these
+straight to the browser's own push service (Google, Mozilla, Apple or
+Microsoft), encrypted so that service cannot read them, and only a few a day
+to each person. On iPhone and iPad the page has to be added to the Home Screen
+first. The town's sending key is `push.pem` in the data folder; if it is lost,
+people have to turn notifications on again.
 
 ### Look after it
 
@@ -77,8 +109,8 @@ prints them cannot spoil the others.
 
 ## Limits worth knowing
 
-- Clear browser data without saving your key (**You**, then **Copy my key**)
-  and that identity is gone. Nobody can reset it.
+- Your key is your account. The town reminds you to save it, but if you clear
+  your browser's data without a copy, that identity is gone. Nobody can reset it.
 - Voice and chat pass through the town's server and are not end-to-end
   encrypted. Whoever hosts a town could read them.
 - Keys are free, so a banned person can return with a new one from another
@@ -97,7 +129,7 @@ Go 1.24 or newer, and Node for the client.
     go run ./cmd/crowd -n 200 -for 1m      # fill a test town (start it with -proxy)
 
 `town/` is the whole world and knows nothing of networks; `ws/` is the
-WebSocket server; `web/src/` is the client. The server uses only Go's standard
+WebSocket server; `push/` sends notifications; `web/src/` is the client. The server uses only Go's standard
 library. The client uses three.js, tweetnacl and the Overpass font.
 
 MIT licence.

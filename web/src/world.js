@@ -15,7 +15,7 @@ function cut(s, hole) {
       s.uniforms.uHole = hole;
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uHole;')
         .replace('#include <color_fragment>', `#include <color_fragment>
- { vec3 p = -vViewPosition; if (p.z > uHole.z + .7) { vec2 c = uHole.xy * (p.z / uHole.z); float d = length(p.xy - c) / (uHole.w * p.z / uHole.z);
+ { vec3 p = -vViewPosition; if (uHole.w > .01 && p.z > uHole.z + .7) { float nn = p.z / uHole.z; /* near the camera: dissolve */ if (nn < .55 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) >= smoothstep(.38, .55, nn)) discard; vec2 c = uHole.xy * (p.z / uHole.z); float d = length(p.xy - c) / (uHole.w * p.z / uHole.z);
    if (d < 1. && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) >= smoothstep(.72, 1., d)) discard; } }`);
 }
 

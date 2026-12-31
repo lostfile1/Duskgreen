@@ -9,6 +9,7 @@
 <meta property="og:description" content="Come on over. It opens in your browser: nothing to install, no account.">
 <meta name="theme-color" content="#17408b">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="app.webmanifest">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -17,6 +18,7 @@
 <div id="door" class="plate">
   <h1 id="townname">{{TOWN}}</h1>
   <p id="here">Opening the gate…</p>
+  <div id="rules" hidden><b>House rules</b><p></p></div>
   <form id="enter">
     <label for="nm">What should people call you?</label>
     <div class="row"><input id="nm" maxlength="24" autocomplete="nickname" required><button id="go" disabled>Come in</button></div>

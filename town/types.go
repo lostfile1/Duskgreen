@@ -40,6 +40,13 @@ type Piece [7]int
 
 type Look [10]uint8
 
+// Sub is where one browser can be reached while the page is closed.
+type Sub struct {
+	E string `json:"e"`
+	P string `json:"p"`
+	A string `json:"a"`
+}
+
 type News struct {
 	K string `json:"k"`           // book, water, friend, event, note
 	W string `json:"w,omitempty"` // who
@@ -78,6 +85,8 @@ type Person struct {
 	Devices   []string        `json:"devices,omitempty"` // other keys that are also this person, here
 	Claims    map[string]bool `json:"claims,omitempty"`  // friends from other towns
 	From      string          `json:"from,omitempty"`    // home town, if elsewhere
+	Subs      []Sub           `json:"subs,omitempty"`    // browsers that asked to be told things
+	Quiet     int             `json:"quiet,omitempty"`   // bits: 1 friends, 2 plans, 4 messages are off
 	Trace     bool            `json:"trace,omitempty"`   // left something behind, so keep
 }
 
@@ -128,6 +137,7 @@ type Gathering struct {
 	Home  int             `json:"home"` // 0 = the green
 	Going map[string]bool `json:"going"`
 	Rang  bool            `json:"rang"`
+	Soon  bool            `json:"soon,omitempty"`
 }
 
 type Answer struct {
@@ -176,6 +186,7 @@ type Ban struct {
 type State struct {
 	Name     string           `json:"name"`
 	Note     string           `json:"note"`
+	Rules    string           `json:"rules,omitempty"`
 	Invite   string           `json:"invite,omitempty"` // non-empty: closed town
 	NextHome int              `json:"nextHome"`
 	NextID   int              `json:"nextId"`

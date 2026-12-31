@@ -31,7 +31,8 @@ if (hash.get('pass')) { try { pass = JSON.parse(unb64(hash.get('pass'))); if (ty
 if (hash.size && !DEMO) history.replaceState(null, '', location.pathname);
 const net = new Net({
   hello(m) {
-    if (m.wall) W.loadWall(m.wall);
+    if (m.wall) W.loadWall(m.wall); S.rules = m.rules || '';
+    const seen = store.get('rules') === S.rules; $('#rules').hidden = !S.rules || seen; $('#rules p').textContent = S.rules; $('#go').textContent = S.rules && !seen ? 'Agree and come in' : 'Come in';
     if (entered) return net.enter(whoami());
     $('#townname').textContent = m.town; document.title = m.town; $('#go').disabled = false;
     $('#here').textContent = DEMO ? 'A private copy of the town, running on this device. Nobody else can join this one.' : m.here ? `${plural(m.here, 'person is', 'people are')} here now.` : 'The lamps are lit. You would be the first one here.';
@@ -55,18 +56,20 @@ const net = new Net({
   down(why, was) {
     if (voice.on) { voice.stop(); tools(); }
     if (why === 'invite') { entered = false; doorOpen(); $('#codebox').hidden = false; $('#code').focus(); $('#here').textContent = invite ? 'That invite code did not work.' : 'This town is for people with an invite.'; invite = ''; return net.open(); }
-    if (why && !/restarting|full|keep up/.test(why)) { entered = false; doorOpen(); $('#here').textContent = why; $('#go').disabled = false; $('#go').textContent = 'Come back in'; return; }
+    if (why && !/restarting|full|keep up/.test(why)) { entered = false; doorOpen(); $('#here').textContent = why; $('#go').disabled = false; $('#go').textContent = 'Come back in'; $('#rules').hidden = true; return; }
     if (entered) toast(why || (was ? 'Connection lost. Finding the way back…' : 'Still trying to reach the town…')); else if (!was) $('#here').textContent = why || 'The town is not answering. Trying again…';
     net.retry();
   },
 });
-const whoami = () => ({ name: store.get('name') || '', look, invite, at: wantAt, pass: pass ? { doc: pass.doc, sig: pass.sig } : null });
+if (store.get('keep')) { $('#nm').required = false; $('#nm').placeholder = 'Leave empty to stay as you were'; }
+const whoami = () => ({ keep: !!store.get('keep') && !$('#nm').value.trim(), name: store.get('name') || '', look, invite, at: wantAt, pass: pass ? { doc: pass.doc, sig: pass.sig } : null });
 function doorOpen() { S.in = false; $('#door').hidden = false; $('#hud').hidden = true; closeSheet(); stopBuild(); }
-$('#nm').value = store.get('name') || '';
+$('#nm').value = store.get('keep') ? '' : store.get('name') || '';
 $('#enter').onsubmit = e => {
   e.preventDefault(); snd.wake();
-  const n = $('#nm').value.trim(); if (!n) return $('#nm').focus();
-  store.set('name', n); store.set('look', JSON.stringify(look)); if (!$('#codebox').hidden) invite = $('#code').value.trim();
+  const n = $('#nm').value.trim(); if (!n && !store.get('keep')) return $('#nm').focus();
+  if (n) store.set('name', n); store.set('look', JSON.stringify(look)); if (!$('#codebox').hidden) invite = $('#code').value.trim();
+  store.set('rules', S.rules || ''); $('#rules').hidden = true;
   entered = true; $('#go').disabled = true; document.activeElement?.blur();
   if (net.ws?.readyState === 1 && net.nonce) net.enter(whoami()); else net.open();
 };
@@ -82,9 +85,10 @@ const on = {
   welcome(m) {
     for (const p of S.people.values()) hide(p); S.people.clear();
     for (const id of [...W.homes.keys()]) W.dropHome(id, true); W.data.clear(); loading.clear();
-    Object.assign(S, { id: m.id, h: m.h, home: m.home, role: m.role, town: m.town, events: m.events || [], music: m.music, blooms: m.blooms, thirsty: m.thirsty || [], in: true, noecho: m.noecho, staff: { reports: m.reports || [], bans: m.bans || {}, invite: m.invite || '' } });
+    Object.assign(S, { id: m.id, h: m.h, home: m.home, role: m.role, town: m.town, events: m.events || [], music: m.music, blooms: m.blooms, thirsty: m.thirsty || [], in: true, vapid: m.vapid || '', quiet: m.quiet || 0, noecho: m.noecho, staff: { reports: m.reports || [], bans: m.bans || {}, invite: m.invite || '' } });
     W.clockOff = net.off / 1000; m.people.forEach(person); m.homes.forEach(x => W.setHead(x));
     const self = S.people.get(m.id); Object.assign(me, { x: self.x, y: self.y, z: self.z, vy: 0, sit: null }); me.sent = '';
+    if (store.get('keep')) { store.set('keep', null); store.set('name', self.n); look = [...self.l]; store.set('look', JSON.stringify(look)); me.av.setLook(look); }
     if (!S.was) { me.yaw = Math.PI; cam.yaw = 0; cam.pitch = .22; if (wantAt) { const hm = W.homes.get(wantAt); if (hm) { me.yaw = hm.r + Math.PI; cam.yaw = hm.r; } } }
     if (pass && !m.apart && /^https?:\/\//.test(pass.home || '')) store.set('homeTown', new URL(pass.home).origin + '/');
     if (m.apart) toast('You already have a separate self in this town, so you came in as that one.'); pass = null; S.coins = m.coins; S.gates = m.gates || []; W.setGates(S.gates); net.send({ t: 'trade', a: 'list' });
@@ -97,12 +101,12 @@ const on = {
     if (S.was) toast('You are back.');
     if (!S.was) { S.was = true; if (m.new) hintStart(); else openNow(news.length); if (m.town.note) line('sys', '', m.town.note); }
   },
-  join(m) { const fresh = !S.people.has(m.id); person(m); if (m.id === S.id) { S.role = m.r; return; } if (fresh) line('sys', '', `${m.n} is here.`); refresh('people'); place(); },
+  join(m) { const fresh = !S.people.has(m.id); person(m); if (m.id === S.id) { S.role = m.r; return; } if (fresh) { line('sys', '', `${m.n} is here.`); if (S.friends.f.some(f => f.h === m.h)) nudge_(1, `${m.n} is here`, 'Your friend just came in.'); } refresh('people'); place(); },
   leave(m) { const p = S.people.get(m.id); if (p) { hide(p); S.people.delete(m.id); refresh('people'); place(); } },
   put(m) { me.x = m.x; me.y = m.y; me.z = m.z; me.vy = 0; me.sit = null; me.sent = ''; },
   say(m) {
     const k = m.k === 'dm' ? (m.h === S.h ? `to ${nameOf(m.to)}` : `${m.n} (private)`) : m.n;
-    line(m.k, k, m.m + (m.later ? '  (They will get this when they are next here.)' : '')); if (m.h !== S.h) snd.blip('chat');
+    line(m.k, k, m.m + (m.later ? '  (They will get this when they are next here.)' : '')); if (m.h !== S.h) { snd.blip('chat'); if (m.k === 'dm') nudge_(4, `${m.n} wrote to you`, ''); }
     if (m.k === 'dm') return; const p = m.id === S.id ? me : S.people.get(m.id);
     if (p?.av) { p.bub?.drop(); p.bub = bubble(m.m); p.bubT = performance.now() + 4000 + m.m.length * 60; W.scene.add(p.bub); }
   },
@@ -111,7 +115,7 @@ const on = {
   home(m) { W.setHome(m); refresh('home'); refresh('visit'); },
   hd(m) { W.setHead(m.h); refresh('people'); refresh('home'); place(); },
   gone(m) { W.dropHome(m.id, true); if (m.id === S.home) S.home = 0; },
-  claimed(m) { S.home = m.id; me.yaw = W.homes.get(m.id).r + Math.PI; cam.yaw = W.homes.get(m.id).r; snd.blip('good'); toast('This is yours now. It costs nothing and it stays yours.'); openHome(); },
+  claimed(m) { S.home = m.id; me.yaw = W.homes.get(m.id).r + Math.PI; cam.yaw = W.homes.get(m.id).r; snd.blip('good'); openHome(); if (!DEMO && keyLoose()) setTimeout(keyBox, 1600); else toast('This is yours now. It costs nothing and it stays yours.'); navigator.storage?.persist?.().catch(() => {}); },
   pc(m) { const d = W.data.get(m.id); if (!d) return; const i = d.p.findIndex(p => p[0] === m.p[0]); if (m.a === 'add') { d.p.push(m.p); if (build_ && m.by === S.id) build_.placed(m.p, m.r); } if (m.a === 'set' && i >= 0) d.p[i] = m.p; if (m.a === 'del' && i >= 0) { d.p.splice(i, 1); delete d.plants[m.p[0]]; } W.dirty = true; build_?.changed(); },
   plant(m) { const d = W.data.get(m.id); if (d) { if (m.p) d.plants[m.r] = m.p; else delete d.plants[m.r]; W.dirty = true; } },
   book(m) { const d = W.data.get(m.id); if (d) { d.book = m.b || []; refresh('visit'); refresh('home'); } },
@@ -122,7 +126,8 @@ const on = {
   board(m) { S.board = m; W.board(m.q, m.n); refresh('board'); },
   runs(m) { S.runs = m; refresh('run'); },
   events(m) { S.events = m.e; refresh('events'); },
-  bell(m) { snd.blip('bell'); line('sys', '', `${m.title} is starting ${m.home ? 'at ' + (W.homes.get(m.home)?.n || 'a home') : 'on the green'}.`); toast(`${m.title} is starting now.`); },
+  push(m) { S.quiet = m.quiet; refresh('you'); },
+  bell(m) { nudge_(2, `${m.title} is starting`, ''); snd.blip('bell'); line('sys', '', `${m.title} is starting ${m.home ? 'at ' + (W.homes.get(m.home)?.n || 'a home') : 'on the green'}.`); toast(`${m.title} is starting now.`); },
   friends(m) { S.friends = m; store.set('people', JSON.stringify([m.f.map(f => f.h), m.blocked.map(f => f.h)])); refresh('people'); chatTo(); dock(); },
   news(m) { S.news.push(m.n); line('sys', '', `${m.n.w} ${m.n.m}`); snd.blip('chat'); dock(); },
   goal(m) { S.score = m.s; W.ball.position.set(-26, 3, 0); W.ballTo.set(-26, 3, 0); if (Math.hypot(me.x + 26, me.z) < 40) { snd.blip('goal'); toast(`Goal! ${m.s[0]} to ${m.s[1]}`); } },
@@ -131,7 +136,7 @@ const on = {
     if (m.a === 'next' && run) { run.i = m.i; W.lightLantern(m.i); snd.blip('take'); }
     if (m.a === 'done' || m.a === 'over') { endRun(); if (m.a === 'done') { snd.blip('good'); toast(`${(m.ms / 1000).toFixed(1)} seconds${m.best ? '. The best anyone has done!' : '.'}`); } }
   },
-  toast(m) { toast(m.m); }, town(m) { S.town.name = m.name; S.town.note = m.note; document.title = m.name; place(); if (m.note) line('sys', '', m.note); },
+  toast(m) { toast(m.m); }, town(m) { S.town.name = m.name; S.town.note = m.note; if ('rules' in m) { if (m.rules && m.rules !== S.rules) line('sys', '', 'House rules: ' + m.rules.replace(/\n/g, ' ')); S.rules = m.rules || ''; store.set('rules', S.rules); } document.title = m.name; place(); if (m.note) line('sys', '', m.note); },
   gates(m) { S.gates = m.g; W.setGates(m.g); refresh('travel'); },
   coins(m) { S.coins = m.c; if (m.why) { toast(`${plural(m.d, 'candle')} ${m.why}.`); snd.blip('take'); } refresh('market'); },
   market(m) { S.market = m.list || []; S.own = m.own || []; S.coins = m.coins; store.set('pocket', JSON.stringify(S.own.slice(0, 40).map(x => ({ doc: x.doc, sig: x.sig })))); refresh('market'); if (build_) paintBuild(true); },
@@ -160,6 +165,36 @@ function follow(av, p, step, t, dt) {
 }
 const turn = (r, to, dt) => { let d = (to - r.y) % 6.28319; if (d > Math.PI) d -= 6.28319; if (d < -Math.PI) d += 6.28319; r.y += d * Math.min(1, dt * 11); };
 
+// ---- keeping your key ----
+// The key is the whole account and browsers do lose data, so say so when it
+// starts to matter, and keep a quiet reminder up until a copy exists.
+const keyLoose = () => !DEMO && !store.get('homeTown') && store.get('keysaved') !== keyCode().slice(0, 8);
+function saveKey() { save('porchlight-key.txt', `This is your key for ${S.town.name} (${location.origin}).\n\n${keyCode()}\n\nIt is your whole account: your name, home, friends and everything you own.\nTo use it on another device: come in, open You, then "Use a saved key".\nAnyone who has it can be you, so keep it private. Nobody can replace it if it is lost.\n`, 'text/plain'); store.set('keysaved', keyCode().slice(0, 8)); toast('Saved. Keep that file somewhere private.'); refresh('now'); refresh('you'); }
+function keyBox() { const d = h('div', { class: 'dialog plate', role: 'alertdialog' }, h('p', {}, 'This home is yours. Save your key so you cannot lose it.'), h('p', { style: 'font-weight:400' }, 'There is no password here. A key in this browser is what makes you you, and browsers sometimes clear their data. A saved copy gets you back in from anywhere.'), h('div', { class: 'row' }, B('Save my key', () => { d.remove(); saveKey(); }), B('Later', () => d.remove(), 'quiet'))); document.body.append(d); d.querySelector('button').focus(); }
+
+// ---- notifications ----
+const canPush = () => !DEMO && S.vapid && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const pushOn = () => canPush() && Notification.permission === 'granted' && store.get('push') === S.h;
+async function pushStart() {
+  try {
+    if (await Notification.requestPermission() !== 'granted') return toast('The browser did not allow notifications. You can change that in its site settings.');
+    await navigator.serviceWorker.register('sw.js'); const r = await navigator.serviceWorker.ready, key = Uint8Array.from(atob(S.vapid.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    let s = await r.pushManager.getSubscription(); const old = s?.options?.applicationServerKey; if (s && (!old || new Uint8Array(old).some((x, i) => x !== key[i]))) { await s.unsubscribe(); s = null; }
+    s ||= await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }); const j = s.toJSON();
+    net.send({ t: 'push', a: 'on', doc: j.endpoint, k: j.keys.p256dh, sig: j.keys.auth }); store.set('push', S.h); toast('Done. You will hear about it, at most a few times a day.');
+  } catch (e) { toast('This browser could not turn them on: ' + e.message); }
+  refresh('you');
+}
+async function pushStop() { store.set('push', null); try { const s = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription(); if (s) { net.send({ t: 'push', a: 'off', doc: s.endpoint }); await s.unsubscribe(); } } catch { /* nothing to stop */ } toast('Notifications are off.'); refresh('you'); }
+// While the page is open but out of sight, the town does not push: we tell you ourselves.
+function nudge_(kind, title, body) { if (document.visibilityState === 'visible' || !pushOn() || S.quiet & kind) return; navigator.serviceWorker.ready.then(r => r.showNotification(title, { body, icon: 'icon-192.png', tag: 'k' + kind + title })).catch(() => {}); }
+function pushBox() {
+  if (DEMO) return null; const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!canPush()) return [h('h3', {}, 'Notifications'), h('p', { class: 'dim' }, !isSecureContext ? 'These need a secure address (https).' : ios ? 'On iPhone and iPad, add this page to your Home Screen first (Share, then Add to Home Screen) and open it from there.' : 'This browser does not support them.')];
+  if (!pushOn()) return [h('h3', {}, 'Notifications'), h('p', { class: 'dim' }, 'Hear about it when a friend arrives, a plan is about to start or someone leaves you a message, even with this page closed. A few a day at most.'), B('Turn on', pushStart)];
+  return [h('h3', {}, 'Notifications'), h('p', { class: 'dim' }, 'On for this browser. Tell me about:'), h('div', { class: 'seg' }, ...[['Friends', 1], ['Plans', 2], ['Messages', 4]].map(([n, b]) => B(n, () => { S.quiet ^= b; net.send({ t: 'push', a: 'set', v: S.quiet }); }, S.quiet & b ? '' : 'on'))), h('p', {}, B('Turn off', pushStop, 'quiet'))];
+}
+
 // ---- chat ----
 function line(k, who, m) { const p = h('p', { class: k }, who ? h('b', {}, who + ' ') : null, m), l = $('#log'); l.append(p); while (l.children.length > 80) l.firstChild.remove(); setTimeout(() => p.classList.add('old'), 14000); l.scrollTop = 1e6; }
 function chatTo() { const s = $('#to'), v = s.value; s.replaceChildren(h('option', { value: 'near' }, 'Nearby'), h('option', { value: 'town' }, 'Town'), ...S.friends.f.map(f => h('option', { value: f.h }, f.n + (f.on ? '' : ' (away)')))); s.value = v; if (!s.value) s.value = 'near'; }
@@ -173,7 +208,7 @@ const sheet = $('#sheet');
 function open(id, title, body, opt = {}) { const same = panel === id, top = same ? sheet.lastChild.scrollTop : 0; panel = id; panelArg = opt.arg; sheet.className = 'plate' + (opt.wide ? ' wide' : ''); sheet.replaceChildren(h('header', {}, h('h2', {}, title), h('button', { onclick: closeSheet, 'aria-label': 'Close' }, icon('x'))), h('div', {}, body)); sheet.hidden = false; document.body.classList.add('busy'); sheet.lastChild.scrollTop = top; closeChat(); dockOn(); }
 function closeSheet() { panel = ''; sheet.hidden = true; document.body.classList.remove('busy'); dockOn(); }
 const typing = () => sheet.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
-function refresh(id) { if (panel !== id || typing()) return; ({ people: openPeople, home: openHome, events: openEvents, board: openBoard, visit: () => openVisit(panelArg), run: openRun, you: openYou, market: openMarket, travel: openTravel })[id]?.(); }
+function refresh(id) { if (panel !== id || typing()) return; ({ people: openPeople, now: () => openNow(), home: openHome, events: openEvents, board: openBoard, visit: () => openVisit(panelArg), run: openRun, you: openYou, market: openMarket, travel: openTravel })[id]?.(); }
 const DOCK = [['now', 'Now', () => openNow()], ['people', 'People', () => openPeople()], ['home', 'Home', () => openHome()], ['events', 'Plans', () => openEvents(), 'cal'], ['you', 'You', () => openYou()]];
 function dock() { const badge = { now: S.news.length, people: S.friends.asks.length, you: S.role ? S.staff.reports?.length : 0 }; $('#dock').replaceChildren(...DOCK.map(([id, n, f, ic]) => h('button', { 'data-id': id, onclick: () => panel === id ? closeSheet() : f() }, icon(ic || id), n, badge[id] ? h('i', {}, badge[id]) : null))); dockOn(); }
 function dockOn() { for (const b of $('#dock').children) b.classList.toggle('on', b.dataset.id === panel); }
@@ -227,6 +262,7 @@ function openNow(fresh) {
   for (const e of S.events.filter(e => e.when - t < 86400).slice(0, 2)) add(e.title, e.when < t ? 'Happening now' : when(e.when), B('Go', () => goto_(e.home ? { k: 'home', id: e.home } : { k: '' })));
   for (const f of on_.slice(0, 3)) add(`${f.n} is here`, 'Your friend', B('Join them', () => goto_({ k: 'friend', h: f.h })));
   if (near.length > on_.length) { const g = near.filter(p => Math.hypot(p.tx, p.tz) < 45).length; add(g ? `${plural(g, 'person is', 'people are')} on the green` : `${plural(near.length, 'person is', 'people are')} around town`, 'Say hello', B('Go', () => goto_({ k: '' }))); }
+  if (S.home && keyLoose()) add('Save your key', 'It is the only way back in if this browser clears its data', B('Save', saveKey));
   if (!S.home) add('Take a free home', 'It comes furnished, and it stays yours', B('Choose', openHome));
   if (!S.board.mine) add(S.board.q || 'Today’s question', S.board.n ? `${plural(S.board.n, 'answer')} so far. Yours unlocks them.` : 'Be the first to answer', B('Answer', openBoard));
   if (S.thirsty.length) add(S.thirsty[0] === 1 ? 'The shared garden is thirsty' : `${W.homes.get(S.thirsty[0])?.n || 'A home'} has a thirsty plant`, 'Watering makes it bloom sooner', B('Go', () => goto_({ k: 'home', id: S.thirsty[0] })));
@@ -350,16 +386,17 @@ function openYou() {
     DEMO ? null : h('p', {}, B('Save my avatar as GLB', async () => save('porchlight-avatar.glb', await glbAvatar(me.av), 'model/gltf-binary'), 'quiet')),
     S.vr ? [h('h3', {}, 'Headset'), h('p', { class: 'dim' }, 'Left stick walks, right stick turns, trigger uses things, A jumps.'), B('Enter in VR', startVR)] : null,
     h('h3', {}, 'Sound'), h('input', { type: 'range', min: 0, max: 100, value: snd.audio.vol * 100, 'aria-label': 'Volume', oninput: e => { snd.volume(e.target.value / 100); store.set('vol', e.target.value); } }),
+    pushBox(),
     h('h3', {}, 'Echoes'), h('p', { class: 'dim' }, 'After you leave, others may see a faint, labelled replay of your last walk on the green. Never inside homes.'), h('div', { class: 'seg' }, ...['Leave one', 'Leave none'].map((n, i) => B(n, () => { S.noecho = !!i; net.send({ t: 'echo', on: !i }); openYou(); }, !!S.noecho === !!i ? 'on' : ''))),
-    DEMO ? null : sec(h('h3', {}, 'Your key'), h('p', { class: 'dim' }, 'This is your whole account. Save it to use the same you on another device, and never show it to anyone.'), h('div', { class: 'row' }, B('Copy my key', () => copy(keyCode(), 'Copied. Keep it somewhere private.')), B('Use a saved key', () => { const i = h('input', { id: 'ky', autocomplete: 'off' }), d = h('div', { class: 'dialog plate' }, h('p', {}, 'Paste your saved key. It replaces the one on this device.'), i, h('div', { class: 'row', style: 'margin-top:12px' }, B('Use it', () => { if (setKey(i.value)) location.reload(); else toast('That is not a whole key.'); }), B('Cancel', () => d.remove(), 'quiet'))); document.body.append(d); i.focus(); }, 'quiet'))),
+    DEMO ? null : sec(h('h3', {}, 'Your key'), h('p', { class: 'dim' }, 'This is your whole account. Save it to use the same you on another device, and never show it to anyone.'), keyLoose() ? h('p', {}, h('b', {}, 'You have not saved a copy yet.')) : null, h('div', { class: 'row', style: 'flex-wrap:wrap' }, B('Save my key', saveKey), B('Copy it', () => { copy(keyCode(), 'Copied. Keep it somewhere private.'); store.set('keysaved', keyCode().slice(0, 8)); }, 'quiet'), B('Use a saved key', () => { const i = h('input', { id: 'ky', autocomplete: 'off' }), d = h('div', { class: 'dialog plate' }, h('p', {}, 'Paste your saved key, or open the file. It replaces the one on this device.'), i, h('input', { type: 'file', accept: '.txt,text/plain', 'aria-label': 'Key file', style: 'margin-top:8px', onchange: async e => { i.value = (await e.target.files[0]?.text())?.match(/([0-9a-f]{8}-){7}[0-9a-f]{8}/i)?.[0] || ''; if (!i.value) toast('There is no key in that file.'); } }), h('div', { class: 'row', style: 'margin-top:12px' }, B('Use it', () => { if (setKey(i.value)) { store.set('keysaved', keyCode().slice(0, 8)); store.set('homeTown', null); store.set('keep', '1'); location.reload(); } else toast('That is not a whole key.'); }), B('Cancel', () => d.remove(), 'quiet'))); document.body.append(d); i.focus(); }, 'quiet'))),
     h('h3', {}, 'Leave for good'), B('Delete everything I left here', () => ask('Delete your home, notes, drawings, friends and name from this town? This cannot be undone.', 'Delete it all', () => net.send({ t: 'forget', m: 'forget me' })), 'quiet'),
     DEMO ? null : hostBox()]);
 }
 function hostBox() {
   if (!S.role) { const i = h('input', { id: 'hc', autocomplete: 'off', placeholder: 'Host code' }); return [h('h3', {}, 'Do you run this town?'), h('div', { class: 'row' }, i, B('Become host', () => { net.send({ t: 'host', a: 'claim', m: i.value.trim() }); i.blur(); }))]; }
-  const s = S.staff, tn = h('input', { id: 'tn', value: S.town.name, maxLength: 40 }), nt = h('input', { id: 'tt', value: S.town.note || '', maxLength: 200 }), iv = h('input', { id: 'iv', value: s.invite || '', maxLength: 40, placeholder: 'Empty means anyone can come in' });
+  const s = S.staff, tn = h('input', { id: 'tn', value: S.town.name, maxLength: 40 }), nt = h('input', { id: 'tt', value: S.town.note || '', maxLength: 200 }), ru = h('textarea', { id: 'ru', rows: 5, maxLength: 800, value: S.rules || '', placeholder: 'Be kind.\nNo advertising.' }), iv = h('input', { id: 'iv', value: s.invite || '', maxLength: 40, placeholder: 'Empty means anyone can come in' });
   return [h('h3', {}, S.role === 'host' ? 'You are the host' : 'You are a helper'), s.reports?.length ? h('ul', {}, ...s.reports.map(r => item(`${r.by} about ${r.name}: ${r.why || 'no details'}`, r.lines?.join('\n'), B('Person', () => openPerson(r.about), 'quiet'), B('Done', () => net.send({ t: 'host', a: 'done', id: r.id }))))) : h('p', { class: 'dim' }, 'No reports.'),
-    S.role === 'host' ? [h('label', { htmlFor: 'tn' }, 'Town name'), tn, h('label', { htmlFor: 'tt' }, 'Note everyone sees on arrival'), nt, h('p', {}, B('Save', () => { net.send({ t: 'host', a: 'name', n: tn.value, m: nt.value }); toast('Saved.'); })), h('label', { htmlFor: 'iv' }, 'Invite code'), iv, h('p', {}, B('Set code', () => { net.send({ t: 'host', a: 'invite', m: iv.value }); iv.blur(); toast(iv.value ? 'Newcomers now need that code. Links you copy include it.' : 'Anyone can come in.'); }))] : null,
+    S.role === 'host' ? [h('label', { htmlFor: 'tn' }, 'Town name'), tn, h('label', { htmlFor: 'tt' }, 'Note everyone sees on arrival'), nt, h('p', {}, B('Save', () => { net.send({ t: 'host', a: 'name', n: tn.value, m: nt.value }); toast('Saved.'); })), h('label', { htmlFor: 'ru' }, 'House rules, shown before anyone comes in'), ru, h('p', {}, B('Save rules', () => { net.send({ t: 'host', a: 'rules', m: ru.value }); toast('Saved. Everyone sees them the next time they come in.'); })), h('label', { htmlFor: 'iv' }, 'Invite code'), iv, h('p', {}, B('Set code', () => { net.send({ t: 'host', a: 'invite', m: iv.value }); iv.blur(); toast(iv.value ? 'Newcomers now need that code. Links you copy include it.' : 'Anyone can come in.'); }))] : null,
     S.role === 'host' ? (() => { const g = h('input', { id: 'gu', placeholder: 'https://town.example.org', autocomplete: 'off' }); return [h('h3', {}, 'Gates to other towns'), S.gates?.length ? h('ul', {}, ...S.gates.map(x => item(x.n, x.url, B('Close', () => { net.send({ t: 'host', a: 'ungate', m: x.url }); }, 'quiet')))) : null, g, h('p', {}, B('Open a gate', () => { net.send({ t: 'host', a: 'gate', m: g.value }); g.blur(); }))]; })() : null,
     B('Wipe the drawing wall', () => ask('Wipe the whole wall?', 'Wipe it', () => net.send({ t: 'host', a: 'wipe' })), 'quiet'), Object.keys(s.bans || {}).length ? [h('h3', {}, 'Banned'), h('ul', {}, ...Object.entries(s.bans).map(([k, b]) => item(b.name, null, B('Unban', () => net.send({ t: 'host', a: 'unban', h: k }), 'quiet'))))] : null];
 }

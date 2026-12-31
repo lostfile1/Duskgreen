@@ -92,6 +92,7 @@ func init() {
 		"forget":  (*Town).forgetMe,
 		"host":    (*Town).host,
 		"emote":   (*Town).emote,
+		"push":    (*Town).pushSet,
 		"make":    (*Town).make_,
 		"trade":   (*Town).trade,
 		"stamp":   (*Town).stamp,
@@ -200,6 +201,7 @@ func (t *Town) say(c *Client, m *in) {
 				p.Mail = p.Mail[len(p.Mail)-100:]
 			}
 			t.touch(p)
+			t.tell(m.H, 4, c.P.Name+" wrote to you", "It is waiting for you in "+t.St.Name+".", 0)
 			out["later"] = true
 		}
 		t.send(c, out)
@@ -469,6 +471,10 @@ func (t *Town) news(h, kind, who, msg string) {
 		return
 	}
 	p.News = append(p.News, n)
+	switch kind {
+	case "book", "friend", "event":
+		t.tell(h, 4, t.St.Name, who+" "+msg, 0)
+	}
 	if len(p.News) > 50 {
 		p.News = p.News[len(p.News)-50:]
 	}
@@ -1189,7 +1195,7 @@ func (t *Town) host(c *Client, m *in) {
 				break
 			}
 		}
-	case "role", "name", "invite", "gate", "ungate":
+	case "role", "name", "rules", "invite", "gate", "ungate":
 		if c.P.Role != "host" {
 			t.toast(c, "Only the host can do that.")
 			return
@@ -1212,7 +1218,10 @@ func (t *Town) host(c *Client, m *in) {
 				t.St.Name = n
 			}
 			t.St.Note = clean(m.M, 200)
-			t.cast(obj{"t": "town", "name": t.St.Name, "note": t.St.Note})
+			t.cast(obj{"t": "town", "name": t.St.Name, "note": t.St.Note, "rules": t.St.Rules})
+		case "rules":
+			t.St.Rules = cleanLines(m.M, 800)
+			t.cast(obj{"t": "town", "name": t.St.Name, "note": t.St.Note, "rules": t.St.Rules})
 		case "gate":
 			u := CleanURL(m.M)
 			if u == "" || len(t.St.Gates) >= 6 {

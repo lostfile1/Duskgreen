@@ -690,3 +690,59 @@ func TestHostileCrowd(t *testing.T) {
 	w.Flush(true)
 	w.open()
 }
+
+func TestNotifications(t *testing.T) {
+	w := setup(t)
+	sent := []string{}
+	w.CheckSub = func(s Sub) bool { return strings.HasPrefix(s.E, "https://good/") }
+	w.Push = func(h string, s Sub, m []byte) { sent = append(sent, s.E+" "+string(m)) }
+	a, b := w.join("ann"), w.join("bob")
+	befriend(a, b)
+	a.say(`{"t":"push","a":"on","doc":"https://evil/1","k":"x","sig":"y"}`)
+	a.say(`{"t":"push","a":"on","doc":"https://good/1","k":"x","sig":"y"}`)
+	if len(a.c.P.Subs) != 1 {
+		t.Fatal("subs")
+	}
+	b.say(`{"t":"event","a":"add","m":"Tea","w":%d}`, w.now.Unix()+4000)
+	a.say(`{"t":"event","a":"going","id":%d,"on":true}`, w.St.Events[0].ID)
+	b.say(`{"t":"say","k":"dm","h":"%s","m":"private words"}`, a.c.H)
+	if len(sent) != 0 {
+		t.Fatal("told someone who is here")
+	}
+	w.Leave(a.c)
+	b.say(`{"t":"say","k":"dm","h":"%s","m":"private words"}`, a.c.H)
+	if len(sent) != 1 || strings.Contains(sent[0], "private words") {
+		t.Fatal(sent)
+	}
+	w.Leave(b.c)
+	b = w.join("bob") // straight back in: not news
+	if len(sent) != 1 {
+		t.Fatal("flapping")
+	}
+	w.Leave(b.c)
+	w.now = w.now.Add(55 * time.Minute)
+	b = w.join("bob")
+	w.ring(w.now)
+	w.ring(w.now)
+	if len(sent) != 3 || !strings.Contains(sent[1], "bob is here") || !strings.Contains(sent[2], "Tea starts soon") {
+		t.Fatal(sent)
+	}
+	for i := 0; i < 30; i++ {
+		b.say(`{"t":"say","k":"dm","h":"%s","m":"x"}`, a.c.H)
+	}
+	if len(sent) > 6 {
+		t.Fatal("flooded", len(sent))
+	}
+	n := len(sent)
+	w.now = w.now.Add(24 * time.Hour)
+	w.People[a.c.H].Quiet = 4
+	b.say(`{"t":"say","k":"dm","h":"%s","m":"x"}`, a.c.H)
+	if len(sent) != n {
+		t.Fatal("ignored their choice")
+	}
+	c := w.join("cyd") // same browser, new person
+	c.say(`{"t":"push","a":"on","doc":"https://good/1","k":"x","sig":"y"}`)
+	if len(w.People[a.c.H].Subs) != 0 || len(c.c.P.Subs) != 1 {
+		t.Fatal("two people on one browser")
+	}
+}
