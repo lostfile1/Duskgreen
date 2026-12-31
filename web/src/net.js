@@ -3,9 +3,11 @@
 import nacl from 'tweetnacl';
 const hex = b => [...b].map(x => x.toString(16).padStart(2, '0')).join('');
 const unhex = s => Uint8Array.from(s.match(/../g) || [], x => parseInt(x, 16));
+// Anything saved while this was still called Porchlight comes along.
+try { for (const k of Object.keys(localStorage)) if (k.startsWith('porchlight.')) { const n = 'duskgreen.' + k.slice(11); if (localStorage.getItem(n) === null) localStorage.setItem(n, localStorage.getItem(k)); localStorage.removeItem(k); } } catch { /* storage is off */ }
 export const store = {
-  get(k) { try { return localStorage.getItem('porchlight.' + k); } catch { return this['_' + k] ?? null; } },
-  set(k, v) { this['_' + k] = v; try { v === null ? localStorage.removeItem('porchlight.' + k) : localStorage.setItem('porchlight.' + k, v); } catch { /* private window: keep it for this visit */ } },
+  get(k) { try { return localStorage.getItem('duskgreen.' + k); } catch { return this['_' + k] ?? null; } },
+  set(k, v) { this['_' + k] = v; try { v === null ? localStorage.removeItem('duskgreen.' + k) : localStorage.setItem('duskgreen.' + k, v); } catch { /* private window: keep it for this visit */ } },
 };
 export function myKey() {
   let s = store.get('key');
@@ -21,7 +23,7 @@ export class Net {
   // who() gives {name, look, invite, at}; until it is asked for, we only listen.
   open() {
     clearTimeout(this.timer);
-    const demo = window.PorchlightDemo;
+    const demo = window.DuskgreenDemo;
     this.ws?.close?.();
     const w = this.ws = demo ? demo() : new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
     w.binaryType = 'arraybuffer';
@@ -40,7 +42,7 @@ export class Net {
   retry() { clearTimeout(this.timer); const d = Math.min(15000, 600 * 1.8 ** this.tries++) * (.7 + Math.random() * .6); this.timer = setTimeout(() => this.open(), d); }
   enter(me) {
     const k = myKey(), host = location.host;
-    const sig = nacl.sign.detached(new TextEncoder().encode('porchlight|' + host + '|' + this.nonce), k.secretKey);
+    const sig = nacl.sign.detached(new TextEncoder().encode('duskgreen|' + host + '|' + this.nonce), k.secretKey);
     this.raw(JSON.stringify({ t: 'enter', key: hex(k.publicKey), sig: hex(sig), ...me }));
   }
   beat() { clearInterval(this.beater); const p = () => this.send({ t: 'ping', w: Date.now() }); p(); setTimeout(p, 700); this.beater = setInterval(p, 15000); }

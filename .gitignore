@@ -1,7 +1,7 @@
 web/node_modules
 web/demo
-porchlight-data
-/porchlight
+duskgreen-data
+/duskgreen
 /release
 *.test
 testdata/

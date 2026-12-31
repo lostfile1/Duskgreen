@@ -12,13 +12,13 @@ export const b64 = s => btoa(String.fromCharCode(...te.encode(s))).replace(/\+/g
 const big = s => { const u = te.encode(s); let o = ''; for (let i = 0; i < u.length; i += 8192) o += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(o).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, ''); };
 export const unb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
 
-export function signMaking(name, maker, pieces) { const doc = JSON.stringify({ porchlight: 'making', n: name, mk: hex(myKey().publicKey), mn: maker, p: pieces }); return { doc, sig: sign(doc) }; }
+export function signMaking(name, maker, pieces) { const doc = JSON.stringify({ duskgreen: 'making', n: name, mk: hex(myKey().publicKey), mn: maker, p: pieces }); return { doc, sig: sign(doc) }; }
 
 // A pass says "the browser holding this is me, at that one town, for ten
 // minutes". It is signed by your key, which stays on this device.
 export function passTo(url, friends, blocks) {
   let pocket = []; try { pocket = JSON.parse(store.get('pocket') || '[]'); } catch { /* nothing to carry */ }
-  const base = { porchlight: 'pass', key: hex(myKey().publicKey), for: new URL(url).host, exp: Math.floor(Date.now() / 1000) + 600, nonce: hex(nacl.randomBytes(16)), home: location.origin + '/', friends: friends.slice(0, 200), blocks: blocks.slice(0, 200), pocket: [] };
+  const base = { duskgreen: 'pass', key: hex(myKey().publicKey), for: new URL(url).host, exp: Math.floor(Date.now() / 1000) + 600, nonce: hex(nacl.randomBytes(16)), home: location.origin + '/', friends: friends.slice(0, 200), blocks: blocks.slice(0, 200), pocket: [] };
   let doc = JSON.stringify(base), n = 0;
   for (const p of pocket.slice(0, 40)) { const d = JSON.stringify({ ...base, pocket: [...base.pocket, p] }); if (d.length > 36000) break; base.pocket.push(p); doc = d; n++; }
   let look = null; try { look = JSON.parse(store.get('look')); } catch { /* default */ }

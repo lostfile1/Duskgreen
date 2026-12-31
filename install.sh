@@ -1,12 +1,12 @@
 #!/bin/bash
-# Installs Porchlight as a service on a Linux computer that uses systemd.
+# Installs Duskgreen as a service on a Linux computer that uses systemd.
 # Run it again with a newer copy to upgrade: the town and settings are kept.
 set -euo pipefail
 
-BIN=/usr/local/bin/porchlight
-CONF=/etc/porchlight.conf
-UNIT=/etc/systemd/system/porchlight.service
-DATA=/var/lib/porchlight
+BIN=/usr/local/bin/duskgreen
+CONF=/etc/duskgreen.conf
+UNIT=/etc/systemd/system/duskgreen.service
+DATA=/var/lib/duskgreen
 CADDY=/etc/caddy/Caddyfile
 
 say() { printf '\n%s\n' "$*"; }
@@ -51,7 +51,7 @@ USE_CADDY=${USE_CADDY:-1}
 [[ $NAME != *$'\n'* && $NAME != *'"'* && $NAME != *'\'* && $NAME != *'%'* && $NAME != *'$'* ]] || die 'the name cannot contain " \ % or $.'
 
 [ "$(id -u)" = 0 ] || die "run this with sudo."
-command -v systemctl >/dev/null || die "this computer does not use systemd. The README shows how to run Porchlight by hand."
+command -v systemctl >/dev/null || die "this computer does not use systemd. The README shows how to run Duskgreen by hand."
 
 ask() {
   [ "$YES" = 1 ] && return
@@ -60,14 +60,14 @@ ask() {
   [[ $a == [yY]* ]] || die "nothing was changed."
 }
 
-strip_block() { sed -i '/^# porchlight begin$/,/^# porchlight end$/d' "$CADDY"; }
+strip_block() { sed -i '/^# duskgreen begin$/,/^# duskgreen end$/d' "$CADDY"; }
 
 if [ "$REMOVE" = 1 ]; then
-  ask "Remove the Porchlight service? The town in $DATA is kept."
-  systemctl disable --now porchlight 2>/dev/null || true
+  ask "Remove the Duskgreen service? The town in $DATA is kept."
+  systemctl disable --now duskgreen 2>/dev/null || true
   rm -f "$UNIT" "$BIN" "$CONF"
   systemctl daemon-reload
-  if [ -f "$CADDY" ] && grep -q '^# porchlight begin$' "$CADDY"; then
+  if [ -f "$CADDY" ] && grep -q '^# duskgreen begin$' "$CADDY"; then
     strip_block
     systemctl reload caddy 2>/dev/null || true
   fi
@@ -75,9 +75,9 @@ if [ "$REMOVE" = 1 ]; then
   exit 0
 fi
 
-SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/porchlight"
-[ -f "$SRC" ] && [ -x "$SRC" ] || die "I cannot find the porchlight program next to this script."
-VERSION=$("$SRC" -version 2>/dev/null) || die "the porchlight program does not run here. Is this the download for your kind of computer?"
+SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/duskgreen"
+[ -f "$SRC" ] && [ -x "$SRC" ] || die "I cannot find the duskgreen program next to this script."
+VERSION=$("$SRC" -version 2>/dev/null) || die "the duskgreen program does not run here. Is this the download for your kind of computer?"
 
 HTTPS=0
 if [ -n "$DOMAIN" ] && [ "$USE_CADDY" = 1 ]; then HTTPS=1; fi
@@ -94,7 +94,7 @@ fi
 say "This will install $VERSION:"
 echo "  - the program at $BIN"
 echo "  - a service that starts with the computer and restarts if it crashes"
-echo "  - the town in $DATA, run by its own user, porchlight"
+echo "  - the town in $DATA, run by its own user, duskgreen"
 [ "$HTTPS" = 1 ] && echo "  - Caddy, a web server that gets https certificates for $DOMAIN by itself"
 ask "Go ahead?"
 
@@ -107,7 +107,7 @@ if [ "$HTTPS" = 1 ] && ! command -v caddy >/dev/null; then
   else false; fi || die "Caddy could not be installed from your system's packages. See https://caddyserver.com/docs/install, then run this again."
 fi
 
-id porchlight >/dev/null 2>&1 || useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin porchlight
+id duskgreen >/dev/null 2>&1 || useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin duskgreen
 install -m 755 "$SRC" "$BIN.new" && mv -f "$BIN.new" "$BIN" # safe while the old one is running
 printf 'DOMAIN=%s\nNAME=%s\nPORT=%s\nUSE_CADDY=%s\n' "$DOMAIN" "$NAME" "$PORT" "$USE_CADDY" > "$CONF"
 
@@ -118,16 +118,16 @@ if [ -n "$NAME" ] && [ ! -f "$DATA/town.json" ]; then ARGS+=" -name \"$NAME\""; 
 
 cat > "$UNIT" <<UNITFILE
 [Unit]
-Description=Porchlight town
+Description=Duskgreen town
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=0
 
 [Service]
 ExecStart=$BIN $ARGS
-User=porchlight
-Group=porchlight
-StateDirectory=porchlight
+User=duskgreen
+Group=duskgreen
+StateDirectory=duskgreen
 StateDirectoryMode=0700
 Restart=always
 RestartSec=2
@@ -151,8 +151,8 @@ WantedBy=multi-user.target
 UNITFILE
 
 systemctl daemon-reload
-systemctl enable porchlight >/dev/null 2>&1
-systemctl restart porchlight
+systemctl enable duskgreen >/dev/null 2>&1
+systemctl restart duskgreen
 
 up=0
 for _ in $(seq 20); do
@@ -160,26 +160,26 @@ for _ in $(seq 20); do
   sleep .5
 done
 [ "$up" = 1 ] || die "the town did not start. Its own words:
-$(journalctl -u porchlight -n 15 --no-pager 2>/dev/null)"
+$(journalctl -u duskgreen -n 15 --no-pager 2>/dev/null)"
 
 if [ "$HTTPS" = 1 ]; then
   mkdir -p /etc/caddy
   touch "$CADDY"
-  cp -p "$CADDY" "$CADDY.before-porchlight"
+  cp -p "$CADDY" "$CADDY.before-duskgreen"
   strip_block
   # The page Caddy ships with holds port 80 for a welcome message. Replace only that.
   if grep -q '/usr/share/caddy' "$CADDY" && [ "$(grep -cvE '^[[:space:]]*(#|$)' "$CADDY")" -le 4 ]; then : > "$CADDY"; fi
   [ -s "$CADDY" ] && [ -n "$(tail -c 1 "$CADDY")" ] && echo >> "$CADDY" # keep to its own lines
-  printf '# porchlight begin\n%s {\n\treverse_proxy 127.0.0.1:%s\n}\n# porchlight end\n' "$DOMAIN" "$PORT" >> "$CADDY"
+  printf '# duskgreen begin\n%s {\n\treverse_proxy 127.0.0.1:%s\n}\n# duskgreen end\n' "$DOMAIN" "$PORT" >> "$CADDY"
   if ! caddy validate --config "$CADDY" --adapter caddyfile >/dev/null 2>&1; then
-    cp -p "$CADDY.before-porchlight" "$CADDY"
+    cp -p "$CADDY.before-duskgreen" "$CADDY"
     die "Caddy did not accept the new settings, so I put its old ones back. The town itself is running on port $PORT."
   fi
   systemctl enable caddy >/dev/null 2>&1 || true
   systemctl reload-or-restart caddy
 fi
 
-CODE=$(journalctl -u porchlight -n 40 --no-pager -o cat 2>/dev/null | sed -n 's/.*enter this code: *//p' | tail -n 1)
+CODE=$(journalctl -u duskgreen -n 40 --no-pager -o cat 2>/dev/null | sed -n 's/.*enter this code: *//p' | tail -n 1)
 say "The town is open."
 if [ "$HTTPS" = 1 ]; then
   echo "  Address:    https://$DOMAIN"
@@ -197,6 +197,6 @@ else
 fi
 [ -n "$CODE" ] && echo && echo "  Host code:  $CODE   (go in, open You, scroll to the end)"
 echo
-echo "  See how it is doing:   systemctl status porchlight"
-echo "  Read its log:          journalctl -u porchlight -f"
+echo "  See how it is doing:   systemctl status duskgreen"
+echo "  Read its log:          journalctl -u duskgreen -f"
 echo "  Backups:               $DATA/backups"

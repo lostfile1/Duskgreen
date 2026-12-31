@@ -117,7 +117,7 @@ func New(store Store, now func() time.Time) (*Town, error) {
 		People: map[string]*Person{}, Homes: map[int]*Home{},
 		clients: map[uint16]*Client{}, byH: map[string]*Client{},
 		calls: make(chan func(), 1024), done: make(chan struct{}),
-		dirty: map[string]bool{}, gone: map[string]bool{}, byLot: map[int]*Home{}, devices: map[string]string{}, spots: map[string]lastSpot{}, told: map[string]*bucket{}, salt: []byte("porchlight-ip")}
+		dirty: map[string]bool{}, gone: map[string]bool{}, byLot: map[int]*Home{}, devices: map[string]string{}, spots: map[string]lastSpot{}, told: map[string]*bucket{}, salt: []byte("duskgreen-ip")}
 	files, err := store.Load()
 	if err != nil {
 		return nil, err
@@ -149,7 +149,7 @@ func New(store Store, now func() time.Time) (*Town, error) {
 	}
 	s := &t.St
 	if s.Name == "" {
-		s.Name = "Porchlight"
+		s.Name = "Duskgreen"
 	}
 	if s.NextHome <= CommonsID {
 		s.NextHome = CommonsID + 1

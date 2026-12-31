@@ -36,11 +36,12 @@ type Signed struct {
 }
 
 type makingDoc struct {
-	Porchlight string   `json:"porchlight"`
-	N          string   `json:"n"`
-	Mk         string   `json:"mk"`
-	Mn         string   `json:"mn"`
-	P          [][6]int `json:"p"`
+	Old       string   `json:"porchlight"` // the working name, on objects signed before the rename
+	Duskgreen string   `json:"duskgreen"`
+	N         string   `json:"n"`
+	Mk        string   `json:"mk"`
+	Mn        string   `json:"mn"`
+	P         [][6]int `json:"p"`
 }
 
 const (
@@ -58,7 +59,7 @@ func verify(key, doc, sig string) bool {
 
 func openMaking(s Signed) (*makingDoc, []Piece, bool) {
 	var d makingDoc
-	if len(s.Doc) > 8000 || json.Unmarshal([]byte(s.Doc), &d) != nil || d.Porchlight != "making" || len(d.Mk) != 64 ||
+	if len(s.Doc) > 8000 || json.Unmarshal([]byte(s.Doc), &d) != nil || (d.Duskgreen != "making" && d.Old != "making") || len(d.Mk) != 64 ||
 		len(d.P) == 0 || len(d.P) > maxMakingPieces || clean(d.N, 40) == "" || !verify(d.Mk, s.Doc, s.Sig) {
 		return nil, nil, false
 	}
@@ -330,15 +331,15 @@ func (t *Town) unstamp(c *Client, m *in) {
 // so you have the same identity everywhere and no town can act as you elsewhere.
 
 type passDoc struct {
-	Porchlight string   `json:"porchlight"`
-	Key        string   `json:"key"`
-	For        string   `json:"for"`
-	Exp        int64    `json:"exp"`
-	Nonce      string   `json:"nonce"`
-	Home       string   `json:"home"`
-	Friends    []string `json:"friends"`
-	Blocks     []string `json:"blocks"`
-	Pocket     []Signed `json:"pocket"`
+	Duskgreen string   `json:"duskgreen"`
+	Key       string   `json:"key"`
+	For       string   `json:"for"`
+	Exp       int64    `json:"exp"`
+	Nonce     string   `json:"nonce"`
+	Home      string   `json:"home"`
+	Friends   []string `json:"friends"`
+	Blocks    []string `json:"blocks"`
+	Pocket    []Signed `json:"pocket"`
 }
 
 // readPass returns the pass if it is genuine, meant for this town, and unused.
@@ -348,7 +349,7 @@ func (t *Town) readPass(s *Signed, host string) *passDoc {
 	}
 	var d passDoc
 	now := t.Now().Unix()
-	if json.Unmarshal([]byte(s.Doc), &d) != nil || d.Porchlight != "pass" || len(d.Key) != 64 || !strings.EqualFold(d.For, host) ||
+	if json.Unmarshal([]byte(s.Doc), &d) != nil || d.Duskgreen != "pass" || len(d.Key) != 64 || !strings.EqualFold(d.For, host) ||
 		d.Exp < now || d.Exp > now+900 || len(d.Nonce) < 16 || len(d.Nonce) > 64 || t.St.Used[d.Nonce] != 0 || !verify(d.Key, s.Doc, s.Sig) {
 		return nil
 	}

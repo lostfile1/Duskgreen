@@ -4,7 +4,7 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   let m = {}; try { m = e.data.json(); } catch { /* show the plain one below */ }
-  e.waitUntil(self.registration.showNotification(m.title || 'Porchlight', { body: m.body || 'Something is happening in town.', icon: 'icon-192.png', badge: 'icon-192.png', tag: 'k' + (m.k || 0) + (m.title || ''), data: { home: m.home | 0 } }));
+  e.waitUntil(self.registration.showNotification(m.title || 'Duskgreen', { body: m.body || 'Something is happening in town.', icon: 'icon-192.png', badge: 'icon-192.png', tag: 'k' + (m.k || 0) + (m.title || ''), data: { home: m.home | 0 } }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close(); const home = e.notification.data?.home;

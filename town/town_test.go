@@ -332,7 +332,7 @@ func TestPlantsGrowAndHelpCounts(t *testing.T) {
 }
 
 func (a *actor) make(name string, price int) int {
-	doc, _ := json.Marshal(map[string]any{"porchlight": "making", "n": name, "mk": a.key, "mn": a.c.P.Name, "p": [][]int{{12, 0, 0, 0, 0, 4}, {13, 0, 4, 0, 1, 5}}})
+	doc, _ := json.Marshal(map[string]any{"duskgreen": "making", "n": name, "mk": a.key, "mn": a.c.P.Name, "p": [][]int{{12, 0, 0, 0, 0, 4}, {13, 0, 4, 0, 1, 5}}})
 	sig := hex.EncodeToString(ed25519.Sign(a.priv, doc))
 	m, _ := json.Marshal(map[string]any{"t": "make", "doc": string(doc), "sig": sig, "v": price})
 	a.say("%s", string(m))
@@ -418,7 +418,7 @@ func TestDailyEarningsAreCapped(t *testing.T) {
 }
 
 func (a *actor) pass(host, nonce string, exp int64, extra map[string]any) *Signed {
-	m := map[string]any{"porchlight": "pass", "key": a.key, "for": host, "exp": exp, "nonce": nonce, "home": "https://home.example/"}
+	m := map[string]any{"duskgreen": "pass", "key": a.key, "for": host, "exp": exp, "nonce": nonce, "home": "https://home.example/"}
 	for k, v := range extra {
 		m[k] = v
 	}

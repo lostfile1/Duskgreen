@@ -1,4 +1,4 @@
-// Porchlight: a small online town you run yourself.
+// Duskgreen: a small online town you run yourself.
 package main
 
 import (
@@ -31,9 +31,9 @@ import (
 	"syscall"
 	"time"
 
-	"porchlight/push"
-	"porchlight/town"
-	"porchlight/ws"
+	"duskgreen/push"
+	"duskgreen/town"
+	"duskgreen/ws"
 )
 
 //go:embed web/dist
@@ -63,7 +63,7 @@ type asset struct {
 
 func main() {
 	addr := flag.String("addr", ":8420", "address to listen on")
-	data := flag.String("data", "porchlight-data", "folder where the town is kept")
+	data := flag.String("data", "duskgreen-data", "folder where the town is kept")
 	name := flag.String("name", "", "name of the town (can be changed later, inside)")
 	cert := flag.String("cert", "", "TLS certificate file (needed for voice unless a proxy adds HTTPS)")
 	key := flag.String("key", "", "TLS key file")
@@ -74,7 +74,7 @@ func main() {
 	ver := flag.Bool("version", false, "print the version")
 	flag.Parse()
 	if *ver {
-		fmt.Println("porchlight", version)
+		fmt.Println("duskgreen", version)
 		return
 	}
 	d := disk{*data}
@@ -83,7 +83,7 @@ func main() {
 	}
 	lk, err := lock(*data)
 	if err != nil {
-		log.Fatalf("Another Porchlight is already using %s.", *data)
+		log.Fatalf("Another Duskgreen is already using %s.", *data)
 	}
 	defer lk.Close()
 	t, err := town.New(d, time.Now)
@@ -312,7 +312,7 @@ func (s *server) notifications(k *push.Key) {
 		msg []byte
 	}
 	q := make(chan job, 1000)
-	subject := "https://github.com/lostfile1/porchlight"
+	subject := "https://github.com/lostfile1/duskgreen"
 	if s.domain != "" {
 		subject = "https://" + s.domain
 	}
@@ -491,12 +491,12 @@ func (s *server) socket(w http.ResponseWriter, r *http.Request) {
 		Keep                      bool
 	}
 	if err != nil || bin || json.Unmarshal(b, &j) != nil || j.T != "enter" {
-		bye("That did not look like a Porchlight client.")
+		bye("That did not look like a Duskgreen client.")
 		return
 	}
 	pub, e1 := hex.DecodeString(j.Key)
 	sig, e2 := hex.DecodeString(j.Sig)
-	if e1 != nil || e2 != nil || len(pub) != ed25519.PublicKeySize || !ed25519.Verify(pub, []byte("porchlight|"+host+"|"+nonce), sig) {
+	if e1 != nil || e2 != nil || len(pub) != ed25519.PublicKeySize || !ed25519.Verify(pub, []byte("duskgreen|"+host+"|"+nonce), sig) {
 		bye("Your key did not match.")
 		return
 	}

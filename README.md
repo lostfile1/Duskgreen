@@ -1,4 +1,4 @@
-# Porchlight
+# Duskgreen
 
 A small 3D town that opens in a browser. People walk around it, talk, build
 homes, make things and trade them. Anyone can run a town, and towns connect to
@@ -18,11 +18,11 @@ AI assistance.
 
 ## Run a town
 
-    ./porchlight
+    ./duskgreen
 
 Open http://localhost:8420. The terminal prints a host code; go in, open
 **You**, scroll to the end and enter it to become the host. Everything is kept
-in `porchlight-data`. Stop it with Ctrl+C.
+in `duskgreen-data`. Stop it with Ctrl+C.
 
 | Option | What it does |
 |---|---|
@@ -54,7 +54,7 @@ By hand, with Caddy:
         reverse_proxy 127.0.0.1:8420
     }
 
-    ./porchlight -addr 127.0.0.1:8420 -proxy -domain town.example.org
+    ./duskgreen -addr 127.0.0.1:8420 -proxy -domain town.example.org
 
 ### House rules
 
@@ -75,7 +75,7 @@ people have to turn notifications on again.
 
 - Changes are saved every five seconds. Each file is written whole and swapped
   in, with the previous copy kept beside it.
-- One backup archive a day goes to `porchlight-data/backups`, last seven kept.
+- One backup archive a day goes to `duskgreen-data/backups`, last seven kept.
   To restore: stop the server, unpack one over the data folder, start again.
   Copy the backups to another disk too.
 
@@ -124,7 +124,7 @@ prints them cannot spoil the others.
 
 Go 1.24 or newer, and Node for the client.
 
-    cd web && npm install && node build.mjs && cd .. && go build -o porchlight .
+    cd web && npm install && node build.mjs && cd .. && go build -o duskgreen .
     go test ./...
     go run ./cmd/crowd -n 200 -for 1m      # fill a test town (start it with -proxy)
 

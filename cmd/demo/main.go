@@ -10,7 +10,7 @@ import (
 	"syscall/js"
 	"time"
 
-	"porchlight/town"
+	"duskgreen/town"
 )
 
 type tab struct{ save js.Value }
@@ -50,7 +50,7 @@ func (p peer) Send(b []byte, bin bool) bool {
 func (p peer) Kick(w string) { p.bye.Invoke(w) }
 
 func main() {
-	st := tab{js.Global().Get("PorchlightSave")}
+	st := tab{js.Global().Get("DuskgreenSave")}
 	t, err := town.New(st, time.Now)
 	if err != nil {
 		t, _ = town.New(fresh{st}, time.Now)
@@ -58,7 +58,7 @@ func main() {
 	t.Logf = func(f string, a ...any) { fmt.Printf(f+"\n", a...) }
 	t.AddExamples()
 	go t.Run(context.Background())
-	js.Global().Set("PorchlightTown", js.FuncOf(func(_ js.Value, a []js.Value) any {
+	js.Global().Set("DuskgreenTown", js.FuncOf(func(_ js.Value, a []js.Value) any {
 		p := peer{a[1], a[2]}
 		var j struct {
 			Key, Name string
@@ -98,8 +98,8 @@ func main() {
 			return nil
 		})
 	}))
-	js.Global().Set("PorchlightWall", t.Peek())
-	js.Global().Get("PorchlightReady").Invoke()
+	js.Global().Set("DuskgreenWall", t.Peek())
+	js.Global().Get("DuskgreenReady").Invoke()
 	select {}
 }
 

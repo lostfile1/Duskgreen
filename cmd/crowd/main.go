@@ -117,7 +117,7 @@ func visit(i int, priv ed25519.PrivateKey, stop <-chan struct{}) bool {
 	}
 	look := []int{i % 6, 1 + i%7, i % 12, i % 6, i % 5, i % 12, (i * 7) % 12, i % 6, i % 4, i % 7}
 	m, _ := json.Marshal(map[string]any{"t": "enter", "key": hex.EncodeToString(priv.Public().(ed25519.PublicKey)), "name": fmt.Sprintf("Visitor %d", i), "look": look,
-		"sig": hex.EncodeToString(ed25519.Sign(priv, []byte("porchlight|"+*addr+"|"+hello.Nonce)))})
+		"sig": hex.EncodeToString(ed25519.Sign(priv, []byte("duskgreen|"+*addr+"|"+hello.Nonce)))})
 	c.write(1, m)
 	var home atomic.Int64
 	var x, z float64

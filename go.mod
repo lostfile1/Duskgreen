@@ -1,3 +1,3 @@
-module porchlight
+module duskgreen
 
 go 1.24

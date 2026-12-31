@@ -7,7 +7,7 @@ import * as snd from './sound.js';
 import { signMaking, passTo, unb64, glb, glbAvatar } from './carry.js';
 import { h, icon, $, ago, when, plural, toast, copy, ask, save } from './ui.js';
 
-const DEMO = !!window.PorchlightDemo;
+const DEMO = !!window.DuskgreenDemo;
 const W = new World($('#view')), voice = snd.voice;
 const S = { people: new Map(), echoes: [], friends: { f: [], asks: [], blocked: [] }, events: [], board: {}, runs: { today: [] }, news: [], blooms: Array(8).fill(0), music: null, home: 0, role: '', town: {}, thirsty: [], in: false, staff: {} };
 let look; try { look = JSON.parse(store.get('look')); } catch { /* none yet */ }
@@ -169,7 +169,7 @@ const turn = (r, to, dt) => { let d = (to - r.y) % 6.28319; if (d > Math.PI) d -
 // The key is the whole account and browsers do lose data, so say so when it
 // starts to matter, and keep a quiet reminder up until a copy exists.
 const keyLoose = () => !DEMO && !store.get('homeTown') && store.get('keysaved') !== keyCode().slice(0, 8);
-function saveKey() { save('porchlight-key.txt', `This is your key for ${S.town.name} (${location.origin}).\n\n${keyCode()}\n\nIt is your whole account: your name, home, friends and everything you own.\nTo use it on another device: come in, open You, then "Use a saved key".\nAnyone who has it can be you, so keep it private. Nobody can replace it if it is lost.\n`, 'text/plain'); store.set('keysaved', keyCode().slice(0, 8)); toast('Saved. Keep that file somewhere private.'); refresh('now'); refresh('you'); }
+function saveKey() { save('duskgreen-key.txt', `This is your key for ${S.town.name} (${location.origin}).\n\n${keyCode()}\n\nIt is your whole account: your name, home, friends and everything you own.\nTo use it on another device: come in, open You, then "Use a saved key".\nAnyone who has it can be you, so keep it private. Nobody can replace it if it is lost.\n`, 'text/plain'); store.set('keysaved', keyCode().slice(0, 8)); toast('Saved. Keep that file somewhere private.'); refresh('now'); refresh('you'); }
 function keyBox() { const d = h('div', { class: 'dialog plate', role: 'alertdialog' }, h('p', {}, 'This home is yours. Save your key so you cannot lose it.'), h('p', { style: 'font-weight:400' }, 'There is no password here. A key in this browser is what makes you you, and browsers sometimes clear their data. A saved copy gets you back in from anywhere.'), h('div', { class: 'row' }, B('Save my key', () => { d.remove(); saveKey(); }), B('Later', () => d.remove(), 'quiet'))); document.body.append(d); d.querySelector('button').focus(); }
 
 // ---- notifications ----
@@ -309,11 +309,11 @@ function openHome() {
     h('h3', {}, 'Guestbook'), book(d, S.home, true),
     d?.b.length ? [h('h3', {}, 'Building with you'), h('ul', {}, ...d.b.map(b => item(b.n, null, B('Stop', () => net.send({ t: 'home', a: 'builder', h: b.h, on: false }), 'quiet'))))] : null,
     h('h3', {}, 'Your home as a file'), h('p', { class: 'dim' }, 'It belongs to you. Keep a copy, or bring it to another town.'),
-    h('div', { class: 'row' }, DEMO ? B('Copy it', () => copy(homeFile(), 'Your home is on the clipboard.')) : B('Save a copy', () => save('my-porchlight-home.json', homeFile(), 'application/json')), B('Load one', loadHome, 'quiet')), DEMO ? null : [h('p', { class: 'dim' }, 'Or as a 3D model that Blender, Godot and most other tools open.'), B('Save as GLB', async () => save('porchlight-home.glb', await glb(W.data.get(S.home).p), 'model/gltf-binary'), 'quiet')]]);
+    h('div', { class: 'row' }, DEMO ? B('Copy it', () => copy(homeFile(), 'Your home is on the clipboard.')) : B('Save a copy', () => save('my-duskgreen-home.json', homeFile(), 'application/json')), B('Load one', loadHome, 'quiet')), DEMO ? null : [h('p', { class: 'dim' }, 'Or as a 3D model that Blender, Godot and most other tools open.'), B('Save as GLB', async () => save('duskgreen-home.glb', await glb(W.data.get(S.home).p), 'model/gltf-binary'), 'quiet')]]);
   if (!d) load(S.home);
 }
-const homeFile = () => JSON.stringify({ porchlight: 1, name: W.homes.get(S.home)?.n, pieces: (W.data.get(S.home)?.p || []).map(p => p.slice(1)) });
-function loadHome() { const f = h('input', { type: 'file', accept: '.json,application/json', onchange: async () => { try { const j = JSON.parse(await f.files[0].text()); if (!Array.isArray(j.pieces) || !j.pieces.every(p => Array.isArray(p) && p.length === 6 && p.every(Number.isInteger))) throw 0; ask(`Replace your home with this one (${plural(j.pieces.length, 'piece')})?`, 'Replace', () => net.send({ t: 'import', ps: j.pieces.map(p => [0, ...p]) })); } catch { toast('That is not a saved Porchlight home.'); } } }); f.click(); }
+const homeFile = () => JSON.stringify({ duskgreen: 1, name: W.homes.get(S.home)?.n, pieces: (W.data.get(S.home)?.p || []).map(p => p.slice(1)) });
+function loadHome() { const f = h('input', { type: 'file', accept: '.json,application/json', onchange: async () => { try { const j = JSON.parse(await f.files[0].text()); if (!Array.isArray(j.pieces) || !j.pieces.every(p => Array.isArray(p) && p.length === 6 && p.every(Number.isInteger))) throw 0; ask(`Replace your home with this one (${plural(j.pieces.length, 'piece')})?`, 'Replace', () => net.send({ t: 'import', ps: j.pieces.map(p => [0, ...p]) })); } catch { toast('That is not a saved Duskgreen home.'); } } }); f.click(); }
 function book(d, id, own) { const b = d?.book || []; return b.length ? h('ul', {}, ...b.map((e, i) => item(e.m, `${e.n}, ${ago(e.at, now())}${e.fl >= 0 ? `, with a ${SEEDS[e.fl][0].toLowerCase()}` : ''}`, own ? B('Remove', () => net.send({ t: 'home', a: 'unbook', v: i }), 'quiet') : null)).reverse()) : h('p', { class: 'dim' }, own ? 'Nobody has written yet. A link to your home is the best way to change that.' : 'Nobody has written here yet.'); }
 function openVisit(id) {
   const hm = W.homes.get(id), d = W.data.get(id); if (!hm) return closeSheet(); let fl = -1;
@@ -330,7 +330,7 @@ function openEvents() {
     h('h3', {}, 'Plan something'), h('label', { htmlFor: 'evt' }, 'What'), ti, h('label', { htmlFor: 'evw' }, 'When'), wh, h('label', { htmlFor: 'eva' }, 'Where'), at,
     h('p', {}, B('Add the plan', () => { const s = new Date(wh.value).getTime() / 1000; if (!ti.value.trim()) return ti.focus(); net.send({ t: 'event', a: 'add', m: ti.value, w: Math.round(s) || 0, on: !!at.value }); ti.value = ''; document.activeElement.blur(); }))]);
 }
-function ics(e) { const f = t => new Date(t * 1000).toISOString().replace(/[-:]|\.\d+/g, ''), x = s => s.replace(/[\\;,]/g, c => '\\' + c); save('porchlight-plan.ics', ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Porchlight//EN', 'BEGIN:VEVENT', `UID:${e.id}-${e.when}@${location.host}`, `DTSTAMP:${f(Date.now() / 1000)}`, `DTSTART:${f(e.when)}`, `DTEND:${f(e.when + 5400)}`, `SUMMARY:${x(e.title)}`, `DESCRIPTION:${x(link(e.home))}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n'), 'text/calendar'); }
+function ics(e) { const f = t => new Date(t * 1000).toISOString().replace(/[-:]|\.\d+/g, ''), x = s => s.replace(/[\\;,]/g, c => '\\' + c); save('duskgreen-plan.ics', ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Duskgreen//EN', 'BEGIN:VEVENT', `UID:${e.id}-${e.when}@${location.host}`, `DTSTAMP:${f(Date.now() / 1000)}`, `DTSTART:${f(e.when)}`, `DTEND:${f(e.when + 5400)}`, `SUMMARY:${x(e.title)}`, `DESCRIPTION:${x(link(e.home))}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n'), 'text/calendar'); }
 
 function openBoard() {
   const b = S.board, i = h('textarea', { rows: 2, maxLength: 200, id: 'ans', value: b.mine || '' });
@@ -383,7 +383,7 @@ function openYou() {
   const step = (e, i, d) => { const n = LOOK[i].of.length; look[i] = (look[i] + d + n) % n; e.target.parentNode.querySelector('span span').textContent = LOOK[i].of[look[i]]; sendLook(); };
   const sec = (...x) => x; cam.face = true;
   open('you', 'You', [h('label', { htmlFor: 'yn' }, 'Name'), nm, h('p', { class: 'dim' }, `Shown as ${store.get('name')}#${(S.h || '').slice(0, 4)}. The part after # comes from your key, so nobody can pretend to be you.`), h('h3', {}, 'Look'), B('Surprise me', () => { look = randomLook(); sendLook(); openYou(); }), ...rows.flat(),
-    DEMO ? null : h('p', {}, B('Save my avatar as GLB', async () => save('porchlight-avatar.glb', await glbAvatar(me.av), 'model/gltf-binary'), 'quiet')),
+    DEMO ? null : h('p', {}, B('Save my avatar as GLB', async () => save('duskgreen-avatar.glb', await glbAvatar(me.av), 'model/gltf-binary'), 'quiet')),
     S.vr ? [h('h3', {}, 'Headset'), h('p', { class: 'dim' }, 'Left stick walks, right stick turns, trigger uses things, A jumps.'), B('Enter in VR', startVR)] : null,
     h('h3', {}, 'Sound'), h('input', { type: 'range', min: 0, max: 100, value: snd.audio.vol * 100, 'aria-label': 'Volume', oninput: e => { snd.volume(e.target.value / 100); store.set('vol', e.target.value); } }),
     pushBox(),
@@ -604,7 +604,7 @@ function tick(t) {
   if (S.in) { move(dt); report(t); } else if (!reduced) cam.yaw += dt * .05;
   me.av.g.position.set(me.x, me.y, me.z); me.av.g.rotation.y = me.yaw; me.av.step(dt, me.an);
   for (const p of S.people.values()) { if (!p.av) continue; const k = Math.min(1, dt * 11); p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; p.z += (p.tz - p.z) * k; p.av.g.position.set(p.x, p.y, p.z); turn(p.av.g.rotation, p.tyaw, dt); p.av.step(dt, p.an);
-    const d = Math.hypot(p.x - me.x, p.z - me.z); p.av.g.visible = d > .7; /* nobody can stand in your face */ p.tag.visible = d < 30; p.tag.position.set(p.x, p.y + p.av.h + .34, p.z); const sp = performance.now() - (p.talk || -9e9) < 300; if (sp !== p.sp) { p.sp = sp; p.tag.material.color.set(sp ? '#ffd27a' : '#fff'); } if (p.bub) bub(p); voice.on && voice.place(p.id, p.x, p.y + 1.5, p.z); }
+    const d = Math.hypot(p.x - me.x, p.z - me.z); const cd = vr ? 9 : Math.hypot(p.x - W.cam.position.x, p.y + 1 - W.cam.position.y, p.z - W.cam.position.z); p.av.g.visible = d > .7 && cd > 2.4; /* nobody can stand in your face, or the camera's */ p.tag.visible = d < 30 && cd > 4; p.tag.position.set(p.x, p.y + p.av.h + .34, p.z); const sp = performance.now() - (p.talk || -9e9) < 300; if (sp !== p.sp) { p.sp = sp; p.tag.material.color.set(sp ? '#ffd27a' : '#fff'); } if (p.bub) bub(p); voice.on && voice.place(p.id, p.x, p.y + 1.5, p.z); }
   if (me.bub) bub(me);
   stepEchoes(dt, t / 1000); if (ghostRun) follow(ghostRun.av, ghostRun.p, .2, (performance.now() - ghostRun.at) / 1000, dt);
   W.ball.position.lerp(W.ballTo, Math.min(1, dt * 12)); W.ball.rotation.z -= (W.ballTo.x - W.ball.position.x) * 2; W.ball.rotation.x += (W.ballTo.z - W.ball.position.z) * 2;
@@ -634,4 +634,4 @@ function music() {
 if (store.get('vol') !== null) snd.volume(store.get('vol') / 100);
 document.fonts?.load('700 30px Overpass').finally(() => { W.board('What brings you here?'); W.r.setAnimationLoop(tick); if (travelling && /^https?:\/\//.test(travelling)) { travel(travelling); } net.open(); });
 navigator.xr?.isSessionSupported?.('immersive-vr').then(y => S.vr = y).catch(() => {});
-window.porchlight = { S, W, me, cam, net, keys, get build() { return build_; }, KINDS }; // for the curious, and the tests
+window.duskgreen = { S, W, me, cam, net, keys, get build() { return build_; }, KINDS }; // for the curious, and the tests
