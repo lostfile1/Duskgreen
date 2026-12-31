@@ -12,7 +12,7 @@ export const b64 = s => btoa(String.fromCharCode(...te.encode(s))).replace(/\+/g
 const big = s => { const u = te.encode(s); let o = ''; for (let i = 0; i < u.length; i += 8192) o += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(o).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, ''); };
 export const unb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
 
-export function signMaking(name, maker, pieces) { const doc = JSON.stringify({ duskgreen: 'making', n: name, mk: hex(myKey().publicKey), mn: maker, p: pieces }); return { doc, sig: sign(doc) }; }
+export function signMaking(name, maker, pieces, programs = []) { const doc = JSON.stringify({ duskgreen: 'making', n: name, mk: hex(myKey().publicKey), mn: maker, p: pieces, ...(programs.length ? { s: programs } : {}) }); return { doc, sig: sign(doc) }; }
 
 // A pass says "the browser holding this is me, at that one town, for ten
 // minutes". It is signed by your key, which stays on this device.

@@ -1,7 +1,7 @@
 // Drawing the town: evening sky, the green, streets, and every home as
 // instances of the shared pieces, so a whole street is a few dozen draws.
 import * as THREE from 'three';
-import { KINDS, PAL, PLANTER, build, boxes } from './pieces.js';
+import { KINDS, PAL, PLANTER, COMPUTER, build, boxes, changed } from './pieces.js';
 
 export const WALLPAL = ['#d9d0e6', '#17191f', '#5b6270', '#ffffff', '#d8495a', '#ef8b3a', '#f0c75e', '#5f8f52', '#8fc7b5', '#2f8f9d', '#1f4fa3', '#6fa3c8', '#7a5fb0', '#e77fa8', '#8a5a3c', '#e8b48e'];
 export const SEEDS = [['Poppy', '#e0483e'], ['Cornflower', '#4c7be0'], ['Sunflower', '#f5bd2e'], ['Peony', '#f08cb4'], ['Lavender', '#9a78d8'], ['Daisy', '#fbf7ee'], ['Marigold', '#f08a2c'], ['Moonflower', '#a8e6e0']];
@@ -174,7 +174,7 @@ void main(){ float y = p.y, w = max(0., dot(normalize(p.xz), normalize(vec2(-60.
   }
   // ---- homes ----
   setHead(h) { const o = this.homes.get(h.id); this.homes.set(h.id, h); h.c0 = Math.cos(h.r); h.s0 = Math.sin(h.r); if (!o || o.in !== h.in || o.x !== h.x || o.z !== h.z) this.dirty = true; if (o?.sign && (o.n !== h.n || o.x !== h.x || o.z !== h.z)) { o.sign.drop(); } else if (o?.sign) h.sign = o.sign; }
-  setHome(d) { const o = this.data.get(d.id) || {}; o.boxN = -1; this.data.set(d.id, Object.assign(o, { ...d, p: d.p || [], book: d.book || [], b: d.b || [], plants: d.plants || {} })); this.dirty = true; }
+  setHome(d) { const o = this.data.get(d.id) || {}; o.boxN = -1; this.data.set(d.id, Object.assign(o, { ...d, p: d.p || [], book: d.book || [], b: d.b || [], plants: d.plants || {}, lab: d.lab || {}, ov: d.ov || {}, prog: d.prog || {}, scr: Object.fromEntries((d.scr || []).map(s => [s.r, s])) })); this.dirty = true; }
   dropHome(id, gone) { this.data.delete(id); const h = this.homes.get(id); if (h?.sign) { h.sign.drop(); h.sign = null; } if (gone) this.homes.delete(id); this.dirty = true; }
   local(h, x, z) { const dx = x - h.x, dz = z - h.z; return [dx * h.c0 - dz * h.s0, dx * h.s0 + dz * h.c0]; }
   toWorld(h, x, z) { return [h.x + x * h.c0 + z * h.s0, h.z - x * h.s0 + z * h.c0]; }
@@ -187,7 +187,8 @@ void main(){ float y = p.y, w = max(0., dot(normalize(p.xz), normalize(vec2(-60.
       const h = this.homes.get(id); if (!h) continue;
       const lit = h.in || id === 1;
       if (id !== 1) posts.push(h);
-      for (const p of d.p) {
+      for (const p0 of d.p) {
+        const p = changed(d, p0); if (!p) continue;
         const [x, z] = this.toWorld(h, p[2] / 2, p[4] / 2), y = p[3] / 4, k = KINDS[p[1]];
         if (!k) continue;
         list[p[1]].push([x, y + (id === 1 ? .08 : 0), z, h.r + p[5] * Math.PI / 2, p[6], lit]);
@@ -209,6 +210,17 @@ void main(){ float y = p.y, w = max(0., dot(normalize(p.xz), normalize(vec2(-60.
     const im = this.pools; im.count = Math.min(pools.length, 4000); for (let i = 0; i < im.count; i++) { const [x, y, z, r] = pools[i]; im.setMatrixAt(i, m.compose(v.set(x, y, z), q.identity(), one.clone().multiplyScalar(r))); } im.instanceMatrix.needsUpdate = true;
   }
   signs(x, z) { for (const h of this.homes.values()) { if (h.id === 1) continue; const [px, pz] = this.toWorld(h, 0, 10.2), d = Math.hypot(px - x, pz - z); if (d < 34 && !h.sign) { h.sign = label([h.n], { size: 34, bg: '#17408b' }); h.sign.position.set(px, 2.9, pz); this.scene.add(h.sign); } if (h.sign) h.sign.visible = Math.hypot(h.x - x, h.z - z) > 17; if (d < 34) continue; else if (d > 42 && h.sign) { h.sign.drop(); h.sign = null; } } }
+  // Screens are small canvases, made only for computers close enough to read.
+  screens(px, pz) {
+    this.scr ??= new Map(); const want = new Set();
+    for (const [id, d] of this.data) { const h = this.homes.get(id); if (!h || Math.hypot(h.x - px, h.z - pz) > 42) continue;
+      for (const p0 of d.p) { if (p0[1] !== COMPUTER) continue; const p = changed(d, p0); if (!p) continue; const k = id + '.' + p[0], [x, z] = this.toWorld(h, p[2] / 2, p[4] / 2); if (Math.hypot(x - px, z - pz) > 26) continue; want.add(k);
+        let o = this.scr.get(k); if (!o) { const cv = document.createElement('canvas'); cv.width = 384; cv.height = 240; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; const m = new THREE.Mesh(new THREE.PlaneGeometry(.82, .512), new THREE.MeshBasicMaterial({ map: t })); this.scene.add(m); o = { m, cv, t, key: '' }; this.scr.set(k, o); }
+        const r = h.r + p[5] * Math.PI / 2; o.m.position.set(x + Math.sin(r) * .208, p[3] / 4 + 1.28, z + Math.cos(r) * .208); o.m.rotation.y = r;
+        const s = d.scr[p[0]], key = JSON.stringify([s?.s, s?.c, !!s]); if (key === o.key) continue; o.key = key; const g = o.cv.getContext('2d'); g.fillStyle = s ? '#101a33' : '#0b0f1c'; g.fillRect(0, 0, 384, 240);
+        if (s) { g.fillStyle = WALLPAL[s.c] || '#8fc7b5'; g.font = '700 26px ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace'; g.textBaseline = 'middle'; s.s.forEach((l, i) => { if (l) g.fillText(l, 14, 22 + i * 28, 358); }); g.fillStyle = 'rgba(255,255,255,.045)'; for (let y = 0; y < 240; y += 4) g.fillRect(0, y, 384, 1); } o.t.needsUpdate = true; } }
+    for (const [k, o] of this.scr) if (!want.has(k)) { o.t.dispose(); o.m.geometry.dispose(); o.m.material.dispose(); o.m.removeFromParent(); this.scr.delete(k); }
+  }
   // Where does a ray meet a home's pieces or its floor level?
   pick(h, ray, level = 0) {
     const d = this.data.get(h.id); if (!d) return null;

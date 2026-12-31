@@ -126,6 +126,9 @@ type Home struct {
 	Plants   map[int]*Plant  `json:"plants,omitempty"`
 	Music    Music           `json:"music"`
 	Seen     int64           `json:"seen"`
+	Progs    map[int]*Prog   `json:"progs,omitempty"`  // programs, by computer piece
+	Labels   map[int]string  `json:"labels,omitempty"` // names programs know pieces by
+	Hist     []Edit          `json:"hist,omitempty"`
 }
 
 type Gathering struct {
@@ -208,4 +211,12 @@ type State struct {
 	Makings  map[int]*Making  `json:"makings"`
 	Gates    []Gate           `json:"gates"`
 	Used     map[string]int64 `json:"used"` // passes already spent
+
+	NoScripts bool                `json:"noScripts,omitempty"`
+	Listed    bool                `json:"listed,omitempty"`
+	NoList    bool                `json:"noList,omitempty"`
+	URL       string              `json:"url,omitempty"`
+	About     string              `json:"about,omitempty"`
+	Known     map[string]*Listing `json:"known,omitempty"`
+	Hidden    map[string]bool     `json:"hidden,omitempty"`
 }

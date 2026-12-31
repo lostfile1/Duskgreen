@@ -1,5 +1,7 @@
 # Duskgreen
 
+[![Tests](https://github.com/lostfile1/Duskgreen/actions/workflows/test.yml/badge.svg)](https://github.com/lostfile1/Duskgreen/actions/workflows/test.yml)
+
 A small 3D town that opens in a browser. People walk around it, talk, build
 homes, make things and trade them. Anyone can run a town, and towns connect to
 each other through gates, so a person keeps one identity across all of them.
@@ -61,6 +63,23 @@ By hand, with Caddy:
 Under **You**, the host can write rules that newcomers see and agree to before
 they come in, and that everyone sees again when they change.
 
+### Being found
+
+Under **You**, the host can list the town and introduce it to one other. Towns
+pass on the ones they know, and each is asked directly before it is shown, so
+nobody can list a town that does not want it. There is no central list. Any
+host can hide a town from their own visitors, or not show the list at all.
+
+### When someone makes a mess
+
+- **Home, Recent changes**: an owner can take back one person's changes to
+  their home without touching anybody else's.
+- **You, Town log**: what people did to shared things. It never holds what
+  they said or where they went.
+- On a person: what they did, undo all their building, clear their drawings
+  and notes, mute, send out, ban.
+- Computers can be switched off for the whole town.
+
 ### Notifications
 
 People can choose to hear when a friend arrives, a plan is about to start, or
@@ -79,6 +98,11 @@ people have to turn notifications on again.
   To restore: stop the server, unpack one over the data folder, start again.
   Copy the backups to another disk too.
 
+## Program it
+
+Homes can have computers that run Lua: doors that open for friends, vending
+machines, quizzes, games. See [Programming the computers](docs/PROGRAMMING.md).
+
 ## Why it is built this way
 
 | What went wrong elsewhere | What this does |
@@ -89,6 +113,7 @@ people have to turn notifications on again.
 | Ghost streets of abandoned buildings (Second Life) | Homes unvisited for 30 days are packed away whole and come back when their owner does |
 | Lag from unlimited user content (VRChat, Second Life) | Everything is made from 45 shared shapes. 500 pieces a home; drawing resolution drops before frame rate does |
 | Harassment (VRChat, Horizon) | Blocks are mutual, instant and enforced by the server. Voice is off until you turn it on. Nobody can stand in your face. Private messages are for friends. Homes can be locked. Reports carry the last lines said |
+| Nothing for makers to do beyond decorating | Computers anyone can program, and objects people make, sell and carry between towns |
 | Land and coin speculation (Decentraland) | Land is free, one home each. Candles are earned by taking part and can never be bought or cashed out |
 | It shut down and took everything (AltspaceVR, Rec Room) | Every town is somebody's own server. Homes export as JSON and GLB. Objects are signed by their maker and move between towns |
 
@@ -118,6 +143,8 @@ prints them cannot spoil the others.
 - A town is for hundreds of people, not millions. Growth is more towns.
 - A purchased object is a record of who made it and who has it, not copy
   protection.
+- The list of towns shows places run by strangers. Being on it is not a
+  recommendation.
 - VR has been tested with an emulated headset, not a real one.
 
 ## Build it
@@ -129,7 +156,8 @@ Go 1.24 or newer, and Node for the client.
     go run ./cmd/crowd -n 200 -for 1m      # fill a test town (start it with -proxy)
 
 `town/` is the whole world and knows nothing of networks; `ws/` is the
-WebSocket server; `push/` sends notifications; `web/src/` is the client. The server uses only Go's standard
+WebSocket server; `push/` sends notifications; `lua/` runs
+people's programs, counting every step and byte; `web/src/` is the client. The server uses only Go's standard
 library. The client uses three.js, tweetnacl and the Overpass font.
 
 MIT licence.

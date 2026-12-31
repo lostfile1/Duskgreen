@@ -9,24 +9,34 @@ import (
 )
 
 type in struct {
-	T    string  `json:"t"`
-	A    string  `json:"a"`
-	M    string  `json:"m"`
-	K    string  `json:"k"`
-	H    string  `json:"h"`
-	N    string  `json:"n"`
-	ID   int     `json:"id"`
-	V    int     `json:"v"`
-	W    int64   `json:"w"`
-	On   bool    `json:"on"`
-	P    Piece   `json:"p"`
-	Ps   []Piece `json:"ps"`
-	Pts  []int   `json:"pts"`
-	C    int     `json:"c"`
-	R    int     `json:"r"`
-	Look *Look   `json:"look"`
-	Doc  string  `json:"doc"`
-	Sig  string  `json:"sig"`
+	T    string   `json:"t"`
+	A    string   `json:"a"`
+	M    string   `json:"m"`
+	K    string   `json:"k"`
+	H    string   `json:"h"`
+	N    string   `json:"n"`
+	ID   int      `json:"id"`
+	V    int      `json:"v"`
+	W    int64    `json:"w"`
+	On   bool     `json:"on"`
+	P    Piece    `json:"p"`
+	Ps   []Piece  `json:"ps"`
+	Pts  []int    `json:"pts"`
+	C    int      `json:"c"`
+	R    int      `json:"r"`
+	Look *Look    `json:"look"`
+	Doc  string   `json:"doc"`
+	Sig  string   `json:"sig"`
+	Pr   []progIn `json:"pr"`
+}
+
+// progIn is a program travelling with a home or an object: which piece holds
+// it, by position, and a piece's name when src is empty.
+type progIn struct {
+	I    int    `json:"i"`
+	Name string `json:"n"`
+	Src  string `json:"src,omitempty"`
+	L    string `json:"l,omitempty"`
 }
 
 const hostHelp = "Only the host and helpers can do that."
@@ -93,6 +103,12 @@ func init() {
 		"host":    (*Town).host,
 		"emote":   (*Town).emote,
 		"push":    (*Town).pushSet,
+		"comp":    (*Town).comp,
+		"label":   (*Town).label,
+		"hist":    (*Town).hist,
+		"log":     (*Town).logView,
+		"towns":   (*Town).towns,
+		"export":  (*Town).export,
 		"make":    (*Town).make_,
 		"trade":   (*Town).trade,
 		"stamp":   (*Town).stamp,
@@ -173,7 +189,8 @@ func (t *Town) say(c *Client, m *in) {
 				heardBy++
 			}
 		}
-		if heardBy <= 1 {
+		t.hearCommand(c, msg)
+		if heardBy <= 1 && !strings.HasPrefix(msg, "!") {
 			t.send(c, obj{"t": "alone"})
 		}
 	case "town":
@@ -317,6 +334,11 @@ func (t *Town) claim(c *Client, m *in) {
 	h := &Home{ID: t.St.NextHome, Lot: -1, Owner: c.H, Name: clean(c.P.Name+"'s place", 40), Pieces: starter(m.V), Seen: t.Now().Unix(),
 		Plants: map[int]*Plant{}, Music: firstTune()}
 	h.Music.On = m.V == 2
+	for _, p := range h.Pieces {
+		if p[1] == kComputer {
+			h.Progs = map[int]*Prog{p[0]: {Name: "Doorbell", Src: welcomeProgram, On: true}}
+		}
+	}
 	h.Next = len(h.Pieces)
 	if len(t.Homes) > MaxHomes || !t.place(h) {
 		t.toast(c, "Every lot is taken. The host can wake one up by asking around.")
@@ -331,6 +353,7 @@ func (t *Town) claim(c *Client, m *in) {
 	t.homeLight(h.ID)
 	c.loaded[h.ID] = true
 	t.send(c, t.full(h))
+	t.logAct(c, "moved in", h.Name)
 	t.send(c, obj{"t": "claimed", "id": h.ID})
 	t.toDoor(c, h)
 	c.last = t.Now()
@@ -371,9 +394,15 @@ func (t *Town) piece(c *Client, m *in) {
 				return
 			}
 		}
+		if m.P[1] == kComputer && h.computers() >= maxComputers {
+			t.toast(c, "A home can have %d computers.", maxComputers)
+			return
+		}
 		h.Next++
 		m.P[0] = h.Next
 		h.Pieces = append(h.Pieces, m.P)
+		after := m.P
+		t.record(h, c, nil, &after)
 		t.toHome(h, obj{"t": "pc", "id": h.ID, "a": "add", "p": m.P, "by": c.ID, "r": m.R})
 	case "set":
 		i := h.find(m.P[0])
@@ -381,15 +410,20 @@ func (t *Town) piece(c *Client, m *in) {
 			return
 		}
 		m.P[1] = h.Pieces[i][1]
+		before, after := h.Pieces[i], m.P
 		h.Pieces[i] = m.P
+		t.record(h, c, &before, &after)
 		t.toHome(h, obj{"t": "pc", "id": h.ID, "a": "set", "p": m.P})
 	case "del":
 		i := h.find(m.P[0])
 		if i < 0 {
 			return
 		}
+		before := h.Pieces[i]
+		t.record(h, c, &before, nil)
 		h.Pieces = append(h.Pieces[:i], h.Pieces[i+1:]...)
 		delete(h.Plants, m.P[0])
+		t.pieceGone(h, m.P[0])
 		t.toHome(h, obj{"t": "pc", "id": h.ID, "a": "del", "p": m.P})
 	default:
 		return
@@ -404,16 +438,74 @@ func (t *Town) importHome(c *Client, m *in) {
 		return
 	}
 	var ps []Piece
-	for _, p := range m.Ps {
+	at := map[int]int{} // where each piece in the file ended up
+	comps := 0
+	for i, p := range m.Ps {
+		if p[1] == kComputer {
+			if comps++; comps > maxComputers {
+				continue
+			}
+		}
 		if validPiece(&p) {
 			p[0] = len(ps) + 1
+			at[i] = p[0]
 			ps = append(ps, p)
 		}
 	}
-	h.Pieces, h.Next, h.Plants = ps, len(ps), map[int]*Plant{}
+	for _, p := range h.Pieces {
+		t.pieceGone(h, p[0])
+	}
+	h.Pieces, h.Next, h.Plants, h.Progs, h.Labels, h.Hist = ps, len(ps), map[int]*Plant{}, nil, nil, nil
+	h.carry(m.Pr, func(i int) int { return at[i] })
 	t.touchHome(h)
 	t.toHome(h, t.full(h))
 	t.toast(c, "Home replaced with %d pieces.", len(ps))
+}
+
+// carry puts programs and names onto pieces that just arrived. id says which
+// piece took the place of the one the program was written for.
+func (h *Home) carry(pr []progIn, id func(int) int) {
+	for i, p := range pr {
+		r := id(p.I)
+		if i >= 200 || r == 0 || h.find(r) < 0 {
+			continue
+		}
+		if l := clean(p.L, 20); l != "" {
+			if h.Labels == nil {
+				h.Labels = map[int]string{}
+			}
+			h.Labels[r] = l
+		}
+		if _, ok := h.computerAt(r); ok && p.Src != "" && len(p.Src) <= maxSource {
+			if h.Progs == nil {
+				h.Progs = map[int]*Prog{}
+			}
+			n := clean(p.Name, 24)
+			if n == "" {
+				n = "Computer"
+			}
+			h.Progs[r] = &Prog{Name: n, Src: strings.ToValidUTF8(p.Src, "?"), On: true}
+		}
+	}
+}
+
+// export gives an owner their whole home, programs included.
+func (t *Town) export(c *Client, m *in) {
+	h := t.Homes[c.P.Home]
+	if h == nil {
+		return
+	}
+	pr := []progIn{}
+	for i, p := range h.Pieces {
+		x := progIn{I: i, L: h.Labels[p[0]]}
+		if g := h.Progs[p[0]]; g != nil {
+			x.Name, x.Src = g.Name, g.Src
+		}
+		if x.L != "" || x.Src != "" {
+			pr = append(pr, x)
+		}
+	}
+	t.send(c, obj{"t": "export", "k": m.K, "name": h.Name, "p": h.Pieces, "pr": pr})
 }
 
 func (t *Town) homeSet(c *Client, m *in) {
@@ -493,6 +585,7 @@ func (t *Town) book(c *Client, m *in) {
 		c.P.Blooms[fl]--
 		t.send(c, obj{"t": "blooms", "b": c.P.Blooms})
 	}
+	t.logAct(c, "wrote in the guestbook of "+h.Name, "")
 	h.Book = append(h.Book, Entry{c.H, c.P.Name, msg, fl, t.Now().Unix()})
 	if len(h.Book) > 100 {
 		h.Book = h.Book[len(h.Book)-100:]
@@ -679,6 +772,7 @@ func (t *Town) draw(c *Client, m *in) {
 		t.St.WallBy[y*WallW+x] = by
 	})
 	c.P.Trace = true
+	t.logAct(c, "drew on the wall", "")
 	t.touchTown()
 	t.cast(obj{"t": "draw", "c": m.C, "r": m.R, "pts": m.Pts})
 }
@@ -956,7 +1050,7 @@ func (t *Town) report(c *Client, m *in) {
 func (t *Town) staff() {
 	for _, o := range t.clients {
 		if o.P.Role != "" {
-			t.send(o, obj{"t": "staff", "reports": t.St.Reports, "bans": t.St.Bans, "invite": t.St.Invite, "role": o.P.Role})
+			t.send(o, obj{"t": "staff", "reports": t.St.Reports, "bans": t.St.Bans, "invite": t.St.Invite, "role": o.P.Role, "list": t.listState(), "noscripts": t.St.NoScripts})
 		}
 	}
 }
@@ -988,9 +1082,15 @@ func (t *Town) forgetMe(c *Client, m *in) {
 }
 
 func (t *Town) erase(h string, everything bool) {
+	homeName := ""
 	p := t.People[h]
 	if p != nil && everything {
 		if hm := t.Homes[p.Home]; hm != nil {
+			for r := range hm.Progs {
+				t.stopComputer(hm, r)
+			}
+			delete(t.overs, hm.ID)
+			homeName = hm.Name
 			t.setLot(hm, -1)
 			delete(t.Homes, hm.ID)
 			n := "homes/" + itoa(hm.ID) + ".json"
@@ -1025,6 +1125,7 @@ func (t *Town) erase(h string, everything bool) {
 			_ = k
 		}
 		t.forget(h)
+		t.forgetActs(h, homeName)
 	}
 	s := &t.St
 	for i, a := range s.Authors { // their marks on the wall
@@ -1146,6 +1247,14 @@ func (t *Town) host(c *Client, m *in) {
 	if m.H == c.H {
 		return
 	}
+	who := ""
+	if p != nil {
+		who = p.Name
+	}
+	if what := map[string]string{"mute": "muted", "kick": "sent out", "ban": "banned", "unban": "unbanned", "clean": "cleared the marks of", "wipe": "wiped the wall", "undo": "took back all building by",
+		"role": "changed the role of", "name": "renamed the town", "rules": "changed the rules", "invite": "changed the invite code", "gate": "opened a gate", "ungate": "closed a gate", "scripts": "switched computers on or off", "list": "changed the listing"}[m.A]; what != "" {
+		t.logAct2(c, what, who, m.H)
+	}
 	switch m.A {
 	case "mute":
 		if p == nil {
@@ -1181,6 +1290,8 @@ func (t *Town) host(c *Client, m *in) {
 			t.leave(o)
 		}
 		t.erase(m.H, false)
+	case "undo":
+		t.toast(c, "Took back %d changes.", t.undoEverywhere(m.H))
 	case "unban":
 		delete(t.St.Bans, m.H)
 	case "clean":
@@ -1195,12 +1306,21 @@ func (t *Town) host(c *Client, m *in) {
 				break
 			}
 		}
-	case "role", "name", "rules", "invite", "gate", "ungate":
+	case "role", "name", "rules", "invite", "gate", "ungate", "scripts", "list", "meet", "hide", "showlist":
 		if c.P.Role != "host" {
 			t.toast(c, "Only the host can do that.")
 			return
 		}
 		switch m.A {
+		case "scripts":
+			t.St.NoScripts = !m.On
+			if t.St.NoScripts {
+				for _, x := range t.comps {
+					t.stopComputer(x.h, x.id)
+				}
+			}
+		case "list", "meet", "hide", "showlist":
+			t.hostList(c, m)
 		case "role":
 			if p == nil {
 				return
@@ -1255,5 +1375,5 @@ func (t *Town) roleChanged(c *Client) {
 	f := t.face(c)
 	f["t"] = "join"
 	t.castAs(c, f)
-	t.send(c, obj{"t": "staff", "reports": t.St.Reports, "bans": t.St.Bans, "invite": t.St.Invite, "role": c.P.Role})
+	t.send(c, obj{"t": "staff", "reports": t.St.Reports, "bans": t.St.Bans, "invite": t.St.Invite, "role": c.P.Role, "list": t.listState(), "noscripts": t.St.NoScripts})
 }

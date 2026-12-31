@@ -1,0 +1,58 @@
+name: Tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  server:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go vet . ./town ./lua ./push ./ws ./cmd/crowd
+      - run: go test . ./town ./lua ./push ./ws
+  races-and-fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go test -race -timeout 15m ./town ./lua ./push ./ws
+      - run: go test ./lua -run XXX -fuzz FuzzRun -fuzztime 60s
+      - run: go test ./ws -run XXX -fuzz FuzzRead -fuzztime 30s
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The built client matches its source
+        working-directory: web
+        run: npm ci && node build.mjs && git diff --exit-code dist
+      - run: go build -o duskgreen . && GOOS=js GOARCH=wasm go build -o /dev/null ./cmd/demo
+      - name: Two towns, three browsers
+        working-directory: web
+        run: npm i --no-save playwright@1.56.1 && npx playwright install --with-deps chromium && node test/browser.mjs ../duskgreen
+  installer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck -e SC1003 install.sh

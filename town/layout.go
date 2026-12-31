@@ -98,7 +98,8 @@ const (
 	kShelf, kRug, kFloorLamp, kDesk     = 20, 21, 22, 23
 	kFire, kPlanter, kTree, kBush       = 24, 25, 26, 28
 	kFlowers, kBench, kMusic, kStrings  = 29, 31, 32, 38
-	KindCount                           = 45
+	kComputer                           = 45
+	KindCount                           = 47
 )
 
 // starter returns a small finished home so nobody begins with an empty lot.
@@ -163,6 +164,7 @@ func starter(style int) []Piece {
 		add(kBed, 6, 1, -7, 0, 14)
 	case 1:
 		add(kDesk, -4, 1, -8, 0, 5)
+		add(kComputer, 4, 1, -2, 3, 13)
 		add(kShelf, 1, 1, -9, 0, 5)
 		add(kBed, 6, 1, -7, 0, 9)
 	case 2:

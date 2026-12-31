@@ -86,6 +86,11 @@ func person(i int, stop <-chan struct{}) {
 		if !visit(i, priv, stop) {
 			return
 		}
+		select {
+		case <-stop:
+			return
+		default:
+		}
 		time.Sleep(time.Duration(200+mr.Intn(800)) * time.Millisecond)
 	}
 }

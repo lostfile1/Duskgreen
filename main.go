@@ -53,6 +53,10 @@ type server struct {
 	total  int
 	max    int
 	files  map[string]*asset
+
+	ask     chan string // towns to look at
+	told    map[string]time.Time
+	listLAN bool
 }
 
 type asset struct {
@@ -71,6 +75,7 @@ func main() {
 	domain := flag.String("domain", "", "only accept sign-ins for this host name, such as town.example.org")
 	perIP := flag.Int("per-ip", 12, "most connections from one address")
 	max := flag.Int("max", 500, "most people here at once")
+	listLan := flag.Bool("list-lan", false, "let the list of towns include private addresses (for trying it at home)")
 	ver := flag.Bool("version", false, "print the version")
 	flag.Parse()
 	if *ver {
@@ -93,7 +98,15 @@ func main() {
 	if *name != "" {
 		t.St.Name = *name
 	}
-	s := &server{t: t, proxy: *proxy, domain: *domain, perIP: *perIP, max: *max, ips: map[string]int{}}
+	s := &server{t: t, proxy: *proxy, domain: *domain, perIP: *perIP, max: *max, ips: map[string]int{}, ask: make(chan string, 64), told: map[string]time.Time{}, listLAN: *listLan}
+	t.Meet = func(u string) bool {
+		select {
+		case s.ask <- u:
+			return true
+		default:
+			return false
+		}
+	}
 	s.name.Store(t.St.Name)
 	s.loadFiles()
 	if k, err := push.LoadKey(filepath.Join(*data, "push.pem")); err != nil {
@@ -121,9 +134,11 @@ func main() {
 	}()
 
 	go s.watchGates(ctx)
+	go s.watchTowns(ctx)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws", s.socket)
 	mux.HandleFunc("/status", s.status)
+	mux.HandleFunc("/towns", s.townList)
 	mux.HandleFunc("/", s.file)
 	hs := &http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 16 << 10,
 		ErrorLog: log.New(quiet{}, "", 0)}
@@ -341,7 +356,13 @@ func (s *server) notifications(k *push.Key) {
 func (s *server) status(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(map[string]any{"name": s.name.Load(), "here": s.here.Load(), "version": version})
+	v := map[string]any{"name": s.name.Load(), "here": s.here.Load(), "version": version}
+	s.t.Wait(func() {
+		if s.t.St.Listed {
+			v["listed"], v["url"], v["about"] = true, s.t.St.URL, s.t.St.About
+		}
+	})
+	json.NewEncoder(w).Encode(v)
 }
 
 // ---- people ----

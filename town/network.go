@@ -26,6 +26,7 @@ type Making struct {
 	Count int    `json:"c"`
 	Price int    `json:"price"` // -1 not for sale
 	Sold  int    `json:"sold"`
+	Runs  bool   `json:"runs,omitempty"` // it has a program in it
 	T     int64  `json:"at"`
 	ps    []Piece
 }
@@ -42,6 +43,7 @@ type makingDoc struct {
 	Mk        string   `json:"mk"`
 	Mn        string   `json:"mn"`
 	P         [][6]int `json:"p"`
+	S         []progIn `json:"s"` // programs and names that belong to it
 }
 
 const (
@@ -59,12 +61,25 @@ func verify(key, doc, sig string) bool {
 
 func openMaking(s Signed) (*makingDoc, []Piece, bool) {
 	var d makingDoc
-	if len(s.Doc) > 8000 || json.Unmarshal([]byte(s.Doc), &d) != nil || (d.Duskgreen != "making" && d.Old != "making") || len(d.Mk) != 64 ||
+	if len(s.Doc) > 20000 || json.Unmarshal([]byte(s.Doc), &d) != nil || (d.Duskgreen != "making" && d.Old != "making") || len(d.Mk) != 64 ||
 		len(d.P) == 0 || len(d.P) > maxMakingPieces || clean(d.N, 40) == "" || !verify(d.Mk, s.Doc, s.Sig) {
 		return nil, nil, false
 	}
+	src := 0
+	for _, x := range d.S {
+		src += len(x.Src)
+	}
+	if src > 10000 || len(d.S) > maxMakingPieces {
+		return nil, nil, false
+	}
 	var ps []Piece
+	comps := 0
 	for i, p := range d.P {
+		if p[0] == kComputer {
+			if comps++; comps > maxComputers {
+				return nil, nil, false
+			}
+		}
 		q := Piece{i + 1, p[0], p[1], p[2], p[3], p[4], p[5]}
 		if !validPiece(&q) {
 			return nil, nil, false
@@ -97,12 +112,16 @@ func (t *Town) learn(s Signed) *Making {
 	if len(t.St.Makings) >= 20000 {
 		return nil
 	}
+	runs := false
+	for _, x := range d.S {
+		runs = runs || x.Src != ""
+	}
 	by := Handle(d.Mk)
 	if root := t.devices[d.Mk]; root != "" {
 		by = Handle(root)
 	}
 	t.St.NextID++
-	m := &Making{ID: t.St.NextID, Doc: s.Doc, Sig: s.Sig, By: by, Name: clean(d.N, 40), Maker: clean(d.Mn, 24), Count: len(ps), Price: -1, T: t.Now().Unix(), ps: ps}
+	m := &Making{ID: t.St.NextID, Doc: s.Doc, Sig: s.Sig, By: by, Name: clean(d.N, 40), Maker: clean(d.Mn, 24), Count: len(ps), Price: -1, T: t.Now().Unix(), ps: ps, Runs: runs}
 	t.St.Makings[m.ID] = m
 	t.touchTown()
 	return m
@@ -160,6 +179,7 @@ func (t *Town) make_(c *Client, m *in) {
 	mk.Price = min(max(m.V, -1), 999)
 	c.P.keep(mk.ID)
 	c.P.Trace = true
+	t.logAct(c, "made an object", mk.Name)
 	t.touch(c.P)
 	t.touchTown()
 	t.send(c, t.marketView(c))
@@ -289,12 +309,32 @@ func (t *Town) stamp(c *Client, m *in) {
 		t.toast(c, "There is not enough room left in this home for that.")
 		return
 	}
+	comps := 0
+	for _, q := range add {
+		if q[1] == kComputer {
+			comps++
+		}
+	}
+	if comps > 0 && h.computers()+comps > maxComputers {
+		t.toast(c, "A home can have %d computers, and this object needs %d.", maxComputers, comps)
+		return
+	}
 	ids := []int{}
 	for _, q := range add {
 		h.Next++
 		q[0] = h.Next
 		ids = append(ids, q[0])
 		h.Pieces = append(h.Pieces, q)
+		after := q
+		t.record(h, c, nil, &after)
+	}
+	if d, _, ok := openMaking(Signed{mk.Doc, mk.Sig}); ok {
+		h.carry(d.S, func(i int) int {
+			if i < 0 || i >= len(ids) {
+				return 0
+			}
+			return ids[i]
+		})
 	}
 	t.touchHome(h)
 	t.toHome(h, t.full(h))
@@ -313,6 +353,9 @@ func (t *Town) unstamp(c *Client, m *in) {
 	keep := h.Pieces[:0:0]
 	for _, p := range h.Pieces {
 		if rm[p[0]] {
+			before := p
+			t.record(h, c, &before, nil)
+			t.pieceGone(h, p[0])
 			delete(h.Plants, p[0])
 		} else {
 			keep = append(keep, p)

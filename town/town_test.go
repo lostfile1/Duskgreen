@@ -533,6 +533,8 @@ func TestForgetMeLeavesNothing(t *testing.T) {
 	b.say(`{"t":"claim","v":0}`)
 	b.make("Thing", 2)
 	b.say(`{"t":"book","id":%d,"m":"from quillon","v":-1}`, a.c.P.Home)
+	a.say(`{"t":"home","a":"builder","h":"%s","on":true}`, b.c.H)
+	b.say(`{"t":"piece","id":%d,"a":"add","p":[0,12,3,0,18,1,8]}`, a.c.P.Home)
 	b.say(`{"t":"answer","m":"x"}`)
 	b.say(`{"t":"event","a":"add","m":"Tea","w":%d}`, w.now.Unix()+3600)
 	r := w.Homes[CommonsID].Pieces[0][0]

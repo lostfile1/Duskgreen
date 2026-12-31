@@ -91,6 +91,11 @@ type Town struct {
 	Push     func(h string, s Sub, msg []byte) // must not block
 	CheckSub func(Sub) bool
 	told     map[string]*bucket
+	Meet     func(url string) bool // ask a town whether it wants to be listed
+	Log      []Act
+	comps    map[[2]int]*computer
+	overs    map[int]map[int]over
+	payTok   int
 	spots    map[string]lastSpot
 	devices  map[string]string // any extra key -> that person's real key
 	salt     []byte
@@ -117,7 +122,7 @@ func New(store Store, now func() time.Time) (*Town, error) {
 		People: map[string]*Person{}, Homes: map[int]*Home{},
 		clients: map[uint16]*Client{}, byH: map[string]*Client{},
 		calls: make(chan func(), 1024), done: make(chan struct{}),
-		dirty: map[string]bool{}, gone: map[string]bool{}, byLot: map[int]*Home{}, devices: map[string]string{}, spots: map[string]lastSpot{}, told: map[string]*bucket{}, salt: []byte("duskgreen-ip")}
+		dirty: map[string]bool{}, gone: map[string]bool{}, byLot: map[int]*Home{}, devices: map[string]string{}, spots: map[string]lastSpot{}, told: map[string]*bucket{}, comps: map[[2]int]*computer{}, overs: map[int]map[int]over{}, salt: []byte("duskgreen-ip")}
 	files, err := store.Load()
 	if err != nil {
 		return nil, err
@@ -127,6 +132,8 @@ func New(store Store, now func() time.Time) (*Town, error) {
 		switch {
 		case name == "town.json":
 			err = json.Unmarshal(b, &t.St)
+		case name == "log.json":
+			err = json.Unmarshal(b, &t.Log)
 		case strings.HasPrefix(name, "people/"):
 			p := &Person{}
 			if err = json.Unmarshal(b, p); err == nil && len(p.Key) >= 16 {
@@ -176,6 +183,12 @@ func New(store Store, now func() time.Time) (*Town, error) {
 	}
 	if s.Makings == nil {
 		s.Makings = map[int]*Making{}
+	}
+	if s.Known == nil {
+		s.Known = map[string]*Listing{}
+	}
+	if s.Hidden == nil {
+		s.Hidden = map[string]bool{}
 	}
 	if s.Used == nil {
 		s.Used = map[string]int64{}
@@ -330,6 +343,8 @@ func (t *Town) Flush(wait bool) error {
 		switch {
 		case name == "town.json":
 			v = &t.St
+		case name == "log.json":
+			v = t.Log
 		case strings.HasPrefix(name, "people/"):
 			p := t.People[strings.TrimSuffix(name[7:], ".json")]
 			if p == nil {
@@ -460,13 +475,22 @@ func (t *Town) head(h *Home) obj {
 }
 
 func (t *Town) full(h *Home) obj {
+	scr, progs := []obj{}, map[int]string{}
+	for r, p := range h.Progs {
+		progs[r] = p.Name
+		if c := t.comps[compKey(h, r)]; c != nil {
+			v := t.screenView(c)
+			delete(v, "t")
+			scr = append(scr, v)
+		}
+	}
 	builders := []obj{}
 	for b := range h.Builders {
 		if p := t.People[b]; p != nil {
 			builders = append(builders, obj{"h": b, "n": p.Name})
 		}
 	}
-	return obj{"t": "home", "id": h.ID, "p": h.Pieces, "book": h.Book, "b": builders, "plants": h.Plants, "music": h.Music}
+	return obj{"t": "home", "id": h.ID, "p": h.Pieces, "book": h.Book, "b": builders, "plants": h.Plants, "music": h.Music, "lab": h.Labels, "ov": t.overs[h.ID], "scr": scr, "prog": progs}
 }
 
 func (t *Town) eventsView(c *Client) []obj {
@@ -697,7 +721,7 @@ func (t *Town) Join(peer Peer, r JoinReq) (*Client, string) {
 		w["away"] = 0
 	}
 	if p.Role != "" {
-		w["reports"], w["bans"], w["invite"] = t.St.Reports, t.St.Bans, t.St.Invite
+		w["reports"], w["bans"], w["invite"], w["list"], w["noscripts"] = t.St.Reports, t.St.Bans, t.St.Invite, t.listState(), t.St.NoScripts
 	}
 	t.send(c, w)
 	t.send(c, t.boardView(c))
@@ -822,6 +846,7 @@ func (t *Town) Step() {
 	now := t.Now()
 	t.tickN++
 	t.stepBall(Tick.Seconds())
+	t.stepComputers()
 	t.sendPositions()
 	if t.tickN%5 == 0 {
 		for _, c := range t.clients {

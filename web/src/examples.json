@@ -1,0 +1,42 @@
+[
+ {
+  "n": "Doorbell",
+  "about": "Greets visitors and counts them",
+  "src": "-- Greets everyone who comes close.\ncolor(\"mint\")\nshow(\"Hello! I am a small computer.\\n\\nPress me.\")\n\nlocal visits = load(\"visits\", 0)\n\non(\"near\", function(who)\n  visits = visits + 1\n  save(\"visits\", visits)\n  write(7, \"Visitors: \" .. visits)\n  say(\"Welcome, \" .. who.name .. \"!\")\nend)\n\non(\"use\", function(who)\n  play(\"bells\", math.random(1, 8))\n  show(who.name .. \" rolled a \" .. math.random(1, 6))\nend)\n"
+ },
+ {
+  "n": "Door",
+  "about": "Opens a door for your friends. Name a piece \"door\" first",
+  "src": "-- While building: place a Door in a doorway, choose Change,\n-- tap it, then Name, and call it door.\nlocal door = thing(\"door\")\nshow(\"The door is shut.\\n\\nPress to open.\")\n\non(\"use\", function(who)\n  door:hide()\n  play(\"keys\", 5)\n  show(\"Come in, \" .. who.name .. \".\")\n  after(5, function()\n    door:show()\n    show(\"The door is shut.\\n\\nPress to open.\")\n  end)\nend)\n"
+ },
+ {
+  "n": "Secret word",
+  "about": "A door that wants a password",
+  "src": "-- Name a piece door, then change the word below.\n-- Visitors say it out loud with a ! in front.\nlocal word = \"lantern\"\nlocal door = thing(\"door\")\nshow(\"Say the word, with a ! in front.\")\n\non(\"say\", function(who, said)\n  if said:lower() == word then\n    door:hide()\n    say(\"Right, \" .. who.name .. \". Quickly now.\")\n    after(8, function() door:show() end)\n  else\n    say(\"That is not it.\")\n  end\nend)\n"
+ },
+ {
+  "n": "Vending machine",
+  "about": "Sells drinks for candles",
+  "src": "-- The candles go into this computer's till. Empty it from the panel.\nlocal price = 3\nlocal drinks = {\"cocoa\", \"ginger tea\", \"cold lemonade\", \"something green\"}\ncolor(\"yellow\")\nshow(\"DRINKS\\n\\n\" .. price .. \" candles each.\\nPress to buy.\")\n\non(\"use\", function(who)\n  charge(who, price, \"a drink\", function(who, paid)\n    if paid then\n      play(\"bells\", 6)\n      say(who.name .. \" gets \" .. drinks[math.random(#drinks)] .. \".\")\n      save(\"sold\", load(\"sold\", 0) + 1)\n    else\n      say(\"Maybe later.\")\n    end\n    write(7, \"Sold: \" .. load(\"sold\", 0))\n  end)\nend)\n"
+ },
+ {
+  "n": "Guess the number",
+  "about": "A game anyone can win. Say !50 to guess",
+  "src": "local secret, tries\n\nlocal function start()\n  secret = math.random(1, 100)\n  tries = 0\n  color(\"white\")\n  show(\"I am thinking of a number from 1 to 100.\\n\\nSay it with a ! like !50\")\n  local best = load(\"best\")\n  if best then write(8, \"Best: \" .. best .. \" by \" .. load(\"who\", \"?\")) end\nend\n\non(\"say\", function(who, said)\n  local n = tonumber(said)\n  if not n then return end\n  tries = tries + 1\n  if n < secret then\n    color(\"blue\")\n    show(n .. \" is too low.\")\n  elseif n > secret then\n    color(\"orange\")\n    show(n .. \" is too high.\")\n  else\n    color(\"green\")\n    show(\"Yes! \" .. who.name .. \" got \" .. n .. \" after \" .. tries .. \" guesses.\")\n    for i = 1, 4 do after(i * 0.3, function() play(\"bells\", i * 2) end) end\n    if tries < load(\"best\", 1000) then\n      save(\"best\", tries)\n      save(\"who\", who.name)\n    end\n    after(6, start)\n  end\nend)\n\nstart()\n"
+ },
+ {
+  "n": "Quiz",
+  "about": "Your own questions. Say !1, !2 or !3",
+  "src": "-- Change the questions. right is the number of the right answer.\nlocal questions = {\n  {q = \"Which is a colour?\", \"Loud\", \"Teal\", \"Tuesday\", right = 2},\n  {q = \"How many legs has a spider?\", \"Six\", \"Ten\", \"Eight\", right = 3},\n  {q = \"What melts?\", \"Ice\", \"Sand\", \"Noise\", right = 1},\n}\nlocal at, score = 0, {}\n\nlocal function ask()\n  at = at % #questions + 1\n  local x = questions[at]\n  color(\"white\")\n  show(x.q)\n  for i, a in ipairs(x) do write(4 + i, \"!\" .. i .. \"  \" .. a) end\nend\n\non(\"say\", function(who, said)\n  if tonumber(said) == questions[at].right then\n    score[who.name] = (score[who.name] or 0) + 1\n    color(\"green\")\n    show(\"Right, \" .. who.name .. \"!\\n\\nThat makes \" .. score[who.name] .. \".\")\n    play(\"bells\", 7)\n    after(3, ask)\n  else\n    play(\"bass\", 1)\n  end\nend)\n\nask()\n"
+ },
+ {
+  "n": "Clock",
+  "about": "Tells the town's time and chimes",
+  "src": "color(\"yellow\")\nlocal last\n\nlocal function tick()\n  local now = clock()\n  if now ~= last then\n    last = now\n    clear()\n    write(3, \"        \" .. now)\n    write(6, date())\n    if now:sub(-2) == \"00\" then play(\"bells\", 1) end\n  end\nend\n\ntick()\nevery(5, tick)\n"
+ },
+ {
+  "n": "Moving light show",
+  "about": "Paints and moves a piece named \"lamp\"",
+  "src": "-- Name one or more pieces lamp. They all follow.\nlocal lamp = thing(\"lamp\")\nlocal step = 0\nshow(\"Press to start or stop.\")\n\nlocal timer\non(\"use\", function()\n  if timer then\n    cancel(timer)\n    timer = nil\n    lamp:reset()\n    return\n  end\n  timer = every(0.5, function()\n    step = step + 1\n    lamp:paint(step % 24 + 1)\n    lamp:move(0, 0.5 + 0.5 * math.sin(step / 2), 0)\n  end)\nend)\n"
+ }
+]
