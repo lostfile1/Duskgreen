@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{TOWN}}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="description" content="A small town in your browser. Come in, look around, stay a while.">
+<meta property="og:title" content="{{TOWN}}">
+<meta property="og:description" content="Come on over. It opens in your browser: nothing to install, no account.">
+<meta name="theme-color" content="#17408b">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="app.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="The town"></canvas>
+<div id="door" class="plate">
+  <h1 id="townname">{{TOWN}}</h1>
+  <p id="here">Opening the gate…</p>
+  <form id="enter">
+    <label for="nm">What should people call you?</label>
+    <div class="row"><input id="nm" maxlength="24" autocomplete="nickname" required><button id="go" disabled>Come in</button></div>
+    <div id="codebox" hidden><label for="code">This town is closed. Enter your invite code.</label><input id="code" maxlength="40" autocomplete="off"></div>
+  </form>
+</div>
+<div id="hud" hidden>
+  <div id="top"><button id="place" class="plate"></button><div id="tools"></div></div>
+  <div id="log" role="log" aria-live="polite"></div>
+  <button id="prompt" class="plate" hidden></button>
+  <form id="say" hidden><select id="to" aria-label="Who hears this"></select><input id="msg" maxlength="400" autocomplete="off" aria-label="Message"><button>Send</button></form>
+  <nav id="dock"></nav>
+  <button id="jump" class="round" aria-label="Jump"></button>
+  <div id="stick" hidden><i></i></div>
+</div>
+<aside id="sheet" class="plate" hidden></aside>
+<div id="build" class="plate" hidden></div>
+<div id="toast" class="plate" role="status" hidden></div>
+<script src="app.js" type="module"></script>
+</body>
+</html>

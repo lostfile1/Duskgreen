@@ -1,0 +1,7 @@
+web/node_modules
+web/demo
+porchlight-data
+/porchlight
+/release
+*.test
+testdata/

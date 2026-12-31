@@ -1,0 +1,11 @@
+// Builds the one-tab demo page into web/demo/.
+import { execSync } from 'node:child_process'; import { gzipSync } from 'node:zlib';
+import { mkdirSync, rmSync, readFileSync, writeFileSync, cpSync } from 'node:fs';
+rmSync('demo', { recursive: true, force: true }); mkdirSync('demo');
+execSync('go build -trimpath -ldflags="-s -w" -o web/demo/town.wasm ./cmd/demo', { cwd: '..', env: { ...process.env, GOOS: 'js', GOARCH: 'wasm' }, stdio: 'inherit' });
+const root = execSync('go env GOROOT').toString().trim(), glue = readFileSync(root + '/lib/wasm/wasm_exec.js', 'utf8');
+writeFileSync('demo/town.js', glue + '\nwindow.PORCHLIGHT_WASM="' + gzipSync(readFileSync('demo/town.wasm'), { level: 9 }).toString('base64') + '";\n' + readFileSync('demo.js', 'utf8'));
+rmSync('demo/town.wasm'); cpSync('dist/app.js', 'demo/app.js'); cpSync('dist/style.css', 'demo/style.css'); cpSync('dist/overpass.woff2', 'demo/overpass.woff2');
+writeFileSync('demo/index.html', readFileSync('public/index.html', 'utf8').replaceAll('{{TOWN}}', 'Porchlight').replace(/<meta property.*\n/g, '').replace(/<link rel="(icon|manifest).*\n/g, '')
+  .replace('<title>Porchlight</title>', '<title>Porchlight</title>\n<meta name="claude:search" content="A small 3D town at dusk that you walk around in the browser, in the spirit of Second Life or Habbo. Take a free furnished home, build with 45 pieces, draw on a shared wall, make loops at a music table, plant flowers, race lanterns. This copy is a single-player demo that runs in one tab.">')
+  .replace('<script src="app.js"', '<script src="town.js"></script>\n<script src="app.js"'));

@@ -1,0 +1,21 @@
+{
+  "name": "web",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource-variable/overpass": "^6.0.2",
+    "esbuild": "^0.25.10",
+    "three": "^0.180.0",
+    "tweetnacl": "^1.0.3"
+  },
+  "devDependencies": {
+    "iwer": "^2.10.0"
+  }
+}
