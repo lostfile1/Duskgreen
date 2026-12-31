@@ -191,7 +191,7 @@ func (t *Town) stepComputers() {
 		}
 	}
 	left, began := townSteps, time.Now() // counted steps, and a real clock in case they mislead
-	for i := range order { // a different one goes first each time
+	for i := range order {               // a different one goes first each time
 		c := order[(i+t.tickN)%len(order)]
 		if c.err == "" {
 			for j := 0; j < len(c.timers); j++ {
