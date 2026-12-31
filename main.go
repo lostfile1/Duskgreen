@@ -76,6 +76,7 @@ func main() {
 	perIP := flag.Int("per-ip", 12, "most connections from one address")
 	max := flag.Int("max", 500, "most people here at once")
 	listLan := flag.Bool("list-lan", false, "let the list of towns include private addresses (for trying it at home)")
+	capts := flag.String("captions", "", "speech program for live captions, such as whisper.cpp's server at http://127.0.0.1:8080/inference")
 	ver := flag.Bool("version", false, "print the version")
 	flag.Parse()
 	if *ver {
@@ -113,6 +114,12 @@ func main() {
 		log.Printf("notifications are off: %v", err)
 	} else {
 		s.notifications(k)
+	}
+
+	if *capts != "" {
+		if err := s.captions(*capts); err != nil {
+			log.Fatal(err)
+		}
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -510,6 +517,7 @@ func (s *server) socket(w http.ResponseWriter, r *http.Request) {
 		Pass                      *town.Signed
 		At                        int
 		Keep                      bool
+		Spot                      []float64
 	}
 	if err != nil || bin || json.Unmarshal(b, &j) != nil || j.T != "enter" {
 		bye("That did not look like a Duskgreen client.")
@@ -524,7 +532,7 @@ func (s *server) socket(w http.ResponseWriter, r *http.Request) {
 	var me *town.Client
 	var why string
 	s.t.Wait(func() {
-		me, why = s.t.Join(p, town.JoinReq{Key: hex.EncodeToString(pub), Name: j.Name, Look: j.Look, Invite: j.Invite, Keep: j.Keep, At: j.At, IP: ip, Host: host, Pass: j.Pass})
+		me, why = s.t.Join(p, town.JoinReq{Key: hex.EncodeToString(pub), Name: j.Name, Look: j.Look, Invite: j.Invite, Keep: j.Keep, At: j.At, Spot: j.Spot, IP: ip, Host: host, Pass: j.Pass})
 	})
 	if me == nil {
 		if why == "" {

@@ -52,6 +52,9 @@ type Client struct {
 	near     map[uint16]bool
 	loaded   map[int]bool
 	hears    bool // wants voice
+	capts    bool // wants to read it
+	phrase   [][]byte
+	spoke    time.Time
 	speakers map[uint16]time.Time
 	joined   time.Time
 	dead     bool
@@ -71,6 +74,7 @@ type Town struct {
 
 	People  map[string]*Person
 	Homes   map[int]*Home
+	Clubs   map[int]*Club
 	clients map[uint16]*Client
 	byH     map[string]*Client
 
@@ -83,28 +87,31 @@ type Town struct {
 	busy   atomic.Bool
 	saving sync.WaitGroup
 
-	nextID   uint16
-	tickN    int
-	ball     [6]float64 // pos, vel
-	ballLive bool
-	lines    []heard
-	HostCode string
-	VAPID    string                            // public key for notifications; empty when they are off
-	Push     func(h string, s Sub, msg []byte) // must not block
-	CheckSub func(Sub) bool
-	told     map[string]*bucket
-	Meet     func(url string) bool // ask a town whether it wants to be listed
-	Log      []Act
-	comps    map[[2]int]*computer
-	overs    map[int]map[int]over
-	payTok   int
-	spots    map[string]lastSpot
-	devices  map[string]string // any extra key -> that person's real key
-	salt     []byte
-	failMu   sync.Mutex
-	failed   [][2][]string
-	byLot    map[int]*Home
-	Panics   int
+	nextID    uint16
+	tickN     int
+	ball      [6]float64 // pos, vel
+	ballLive  bool
+	lines     []heard
+	HostCode  string
+	VAPID     string                            // public key for notifications; empty when they are off
+	Push      func(h string, s Sub, msg []byte) // must not block
+	CheckSub  func(Sub) bool
+	told      map[string]*bucket
+	game      *game
+	Listen    func(frames [][]byte, done func(string)) // turns speech into text; must not block. nil: no captions
+	listening int
+	Meet      func(url string) bool // ask a town whether it wants to be listed
+	Log       []Act
+	comps     map[[2]int]*computer
+	overs     map[int]map[int]over
+	payTok    int
+	spots     map[string]lastSpot
+	devices   map[string]string // any extra key -> that person's real key
+	salt      []byte
+	failMu    sync.Mutex
+	failed    [][2][]string
+	byLot     map[int]*Home
+	Panics    int
 }
 
 type lastSpot struct {
@@ -121,7 +128,7 @@ type heard struct {
 
 func New(store Store, now func() time.Time) (*Town, error) {
 	t := &Town{Now: now, Logf: log.Printf, store: store,
-		People: map[string]*Person{}, Homes: map[int]*Home{},
+		People: map[string]*Person{}, Homes: map[int]*Home{}, Clubs: map[int]*Club{},
 		clients: map[uint16]*Client{}, byH: map[string]*Client{},
 		calls: make(chan func(), 1024), done: make(chan struct{}),
 		dirty: map[string]bool{}, gone: map[string]bool{}, byLot: map[int]*Home{}, devices: map[string]string{}, spots: map[string]lastSpot{}, told: map[string]*bucket{}, comps: map[[2]int]*computer{}, overs: map[int]map[int]over{}, salt: []byte("duskgreen-ip")}
@@ -143,6 +150,19 @@ func New(store Store, now func() time.Time) (*Town, error) {
 				for _, d := range p.Devices {
 					t.devices[d] = p.Key
 				}
+			}
+		case strings.HasPrefix(name, "clubs/"):
+			cl := &Club{}
+			if err = json.Unmarshal(b, cl); err == nil && cl.ID > 0 && len(cl.Members) > 0 {
+				for _, m := range []*map[string]bool{&cl.Asks, &cl.Invites} {
+					if *m == nil {
+						*m = map[string]bool{}
+					}
+				}
+				if cl.Since == nil {
+					cl.Since = map[string]int64{}
+				}
+				t.Clubs[cl.ID] = cl
 			}
 		case strings.HasPrefix(name, "homes/"):
 			h := &Home{}
@@ -359,6 +379,13 @@ func (t *Town) Flush(wait bool) error {
 				continue
 			}
 			v = p
+		case strings.HasPrefix(name, "clubs/"):
+			var id int
+			fmt.Sscanf(name, "clubs/%d.json", &id)
+			if t.Clubs[id] == nil {
+				continue
+			}
+			v = t.Clubs[id]
 		default:
 			var id int
 			fmt.Sscanf(name, "homes/%d.json", &id)
@@ -433,7 +460,11 @@ func (t *Town) raw(c *Client, b []byte, bin bool) {
 }
 
 func (t *Town) toast(c *Client, format string, a ...any) {
-	t.send(c, obj{"t": "toast", "m": fmt.Sprintf(format, a...)})
+	v := obj{"t": "toast", "m": fmt.Sprintf(format, a...)}
+	if len(a) > 0 {
+		v["f"], v["a"] = format, a
+	}
+	t.send(c, v)
 }
 
 func (t *Town) cast(v any) {
@@ -479,11 +510,18 @@ func (t *Town) head(h *Home) obj {
 		return nil
 	}
 	name := ""
+	in := t.byH[h.Owner] != nil
 	if p := t.People[h.Owner]; p != nil {
 		name = p.Name
 	}
+	if cl := t.clubOf(h); cl != nil {
+		name, in = cl.Name, false
+		for m := range cl.Members {
+			in = in || t.byH[m] != nil
+		}
+	}
 	return obj{"id": h.ID, "o": h.Owner, "on": name, "n": h.Name, "a": h.Access, "x": round2(s.X), "z": round2(s.Z), "r": math.Round(s.R*1e5) / 1e5,
-		"c": len(h.Pieces), "in": t.byH[h.Owner] != nil, "seen": h.Seen}
+		"c": len(h.Pieces), "in": in, "club": h.Club, "seen": h.Seen}
 }
 
 func (t *Town) full(h *Home) obj {
@@ -508,12 +546,17 @@ func (t *Town) full(h *Home) obj {
 func (t *Town) eventsView(c *Client) []obj {
 	out := []obj{}
 	for _, e := range t.St.Events {
-		if c.P.Blocks[e.By] {
+		if c.P.Blocks[e.By] || !t.mayKnow(c, e) {
 			continue
 		}
-		out = append(out, obj{"id": e.ID, "by": e.By, "n": e.Name, "title": e.Title, "when": e.When, "home": e.Home, "going": len(e.Going), "me": e.Going[c.H]})
+		out = append(out, obj{"id": e.ID, "by": e.By, "n": e.Name, "title": e.Title, "when": e.When, "home": e.Home, "club": e.Club, "going": len(e.Going), "me": e.Going[c.H]})
 	}
 	return out
+}
+
+// mayKnow: a club's plans are its own business.
+func (t *Town) mayKnow(c *Client, e *Gathering) bool {
+	return e.Club == 0 || (t.Clubs[e.Club] != nil && t.Clubs[e.Club].Members[c.H] > 0)
 }
 
 func (t *Town) boardView(c *Client) obj {
@@ -603,8 +646,9 @@ type JoinReq struct {
 	Name   string
 	Look   Look
 	Invite string
-	Keep   bool // arriving on a new device: keep the name and look on file
-	At     int  // home to arrive at
+	Keep   bool      // arriving on a new device: keep the name and look on file
+	At     int       // home to arrive at
+	Spot   []float64 // x, y, z of a shared photo; inside the home, if At is set
 	IP     string
 	Host   string  // the address they reached us by
 	Pass   *Signed // from their home town, if they came through a gate
@@ -703,6 +747,7 @@ func (t *Town) Join(peer Peer, r JoinReq) (*Client, string) {
 	if hm := t.Homes[r.At]; hm != nil && t.mayEnter(c, hm) {
 		t.toDoor(c, hm)
 	}
+	t.toSpot(c, r)
 	if hm := t.Homes[p.Home]; hm != nil {
 		hm.Seen = now.Unix()
 		if hm.Lot < 0 { // welcome back: unpack
@@ -710,6 +755,7 @@ func (t *Town) Join(peer Peer, r JoinReq) (*Client, string) {
 		}
 		t.touchHome(hm)
 	}
+	t.clubsArrive(h)
 	t.clients[c.ID], t.byH[h] = c, c
 
 	homes := []obj{}
@@ -728,7 +774,7 @@ func (t *Town) Join(peer Peer, r JoinReq) (*Client, string) {
 	w := obj{"t": "welcome", "id": c.ID, "h": h, "new": isNew, "now": now.UnixMilli(), "town": obj{"name": t.St.Name, "note": t.St.Note, "rules": t.St.Rules, "closed": t.St.Invite != ""},
 		"homes": homes, "people": people, "wall": pack4(t.St.Wall), "music": t.St.Music, "events": t.eventsView(c), "news": news, "mail": mail,
 		"lanterns": Lanterns, "score": t.St.Score, "ball": t.ball[:3], "echoes": t.echoesView(c), "away": now.Unix() - p.Seen, "blooms": p.Blooms,
-		"noecho": p.NoEcho, "role": p.Role, "home": p.Home, "thirsty": t.thirsty(c), "vapid": t.VAPID, "quiet": p.Quiet, "subs": len(p.Subs), "coins": p.Coins, "gates": t.St.Gates, "from": p.From, "apart": apart, "kinds": KindCount}
+		"noecho": p.NoEcho, "role": p.Role, "home": p.Home, "thirsty": t.thirsty(c), "vapid": t.VAPID, "quiet": p.Quiet, "subs": len(p.Subs), "coins": p.Coins, "gates": t.St.Gates, "from": p.From, "apart": apart, "kinds": KindCount, "capts": t.Listen != nil}
 	if isNew {
 		w["away"] = 0
 	}
@@ -739,9 +785,13 @@ func (t *Town) Join(peer Peer, r JoinReq) (*Client, string) {
 	t.send(c, t.boardView(c))
 	t.send(c, t.runsView())
 	t.send(c, t.friendsView(c))
+	cv := t.clubsView(c)
+	cv["since"] = p.Seen
+	t.send(c, cv)
+	t.gameBack(c)
 	if now.Unix()-p.Seen > 1800 { // really arriving, not a flicker of the network
 		for f := range p.Friends {
-			t.tell(f, 1, p.Name+" is here", "Your friend just came into "+t.St.Name+".", 0)
+			t.tell(f, 1, words_("%s is here", p.Name), words_("Your friend just came into %s.", t.St.Name), 0)
 		}
 	}
 	p.News, p.Mail, p.Seen = nil, nil, now.Unix()
@@ -772,6 +822,32 @@ func (t *Town) spawn() (float64, float64, float64) {
 	var b [2]byte
 	rand.Read(b[:])
 	return float64(b[0])/255*10 - 5, 0, 9 + float64(b[1])/255*4
+}
+
+// toSpot puts someone who followed a photo's link where it was taken.
+func (t *Town) toSpot(c *Client, r JoinReq) {
+	if len(r.Spot) != 3 {
+		return
+	}
+	x, y, z := r.Spot[0], r.Spot[1], r.Spot[2]
+	if hm := t.Homes[r.At]; r.At != 0 {
+		s, okk := spot{}, false
+		if hm != nil {
+			s, okk = homeSpot(hm)
+		}
+		if !okk || !t.mayEnter(c, hm) || !(math.Abs(x) <= PlotHalf && math.Abs(z) <= PlotHalf) {
+			return
+		}
+		x, z = s.world(x, z)
+	}
+	if !(math.Hypot(x, z) < 480) || !(y >= 0 && y <= 30) {
+		return // also catches anything that is not a number
+	}
+	if hm := t.homeAt(x, z, 0); hm != nil && !t.mayEnter(c, hm) {
+		t.toDoor(c, hm)
+		return
+	}
+	c.x, c.y, c.z, c.allow = x, y, z, 6
 }
 
 func (t *Town) toDoor(c *Client, h *Home) {
@@ -822,6 +898,7 @@ func (t *Town) leave(c *Client) {
 		h.Seen = now
 		t.touchHome(h)
 	}
+	t.clubsArrive(c.H)
 	if !c.P.NoEcho && t.People[c.H] == c.P {
 		t.keepEcho(c, now)
 	}
@@ -859,6 +936,8 @@ func (t *Town) Step() {
 	t.tickN++
 	t.stepBall(Tick.Seconds())
 	t.stepComputers()
+	t.stepGame()
+	t.stepCaptions()
 	t.sendPositions()
 	if t.tickN%5 == 0 {
 		for _, c := range t.clients {
@@ -938,13 +1017,16 @@ func (t *Town) ring(now time.Time) {
 		if !e.Soon && !e.Rang && e.When <= now.Unix()+900 {
 			e.Soon, changed = true, true
 			for h := range e.Going {
-				t.tell(h, 2, e.Title+" starts soon", "It begins in about fifteen minutes.", e.Home)
+				t.tell(h, 2, words_("%s starts soon", e.Title), words_("It begins in about fifteen minutes."), e.Home)
 			}
 		}
 		if !e.Rang && e.When <= now.Unix() {
 			e.Rang, changed = true, true
-			t.cast(obj{"t": "bell", "title": e.Title, "home": e.Home, "n": e.Name})
 			for _, c := range t.clients {
+				if !t.mayKnow(c, e) {
+					continue
+				}
+				t.send(c, obj{"t": "bell", "title": e.Title, "home": e.Home, "n": e.Name})
 				if e.Going[c.H] && len(e.Going) > 1 {
 					t.earn(c, "event", 8, "for turning up")
 				}
@@ -1063,12 +1145,18 @@ func (t *Town) place_(c *Client) int {
 }
 
 func (t *Town) mayBuild(c *Client, h *Home) bool {
+	if cl := t.clubOf(h); cl != nil {
+		return cl.Members[c.H] > 0
+	}
 	return h.ID != CommonsID && (h.Owner == c.H || h.Builders[c.H])
 }
 
 func (t *Town) mayEnter(c *Client, h *Home) bool {
 	if h.ID == CommonsID || t.mayBuild(c, h) || c.P.Role != "" {
 		return true
+	}
+	if h.Club != 0 {
+		return h.Access == 0
 	}
 	o := t.People[h.Owner]
 	if o == nil {
@@ -1096,7 +1184,7 @@ func (t *Town) sendPositions() {
 			}
 			dx, dz := o.x-c.x, o.z-c.z
 			d := dx*dx + dz*dz
-			if d < SeeRange*SeeRange && ok(c, o) {
+			if d < SeeRange*SeeRange && ok(c, o) && !t.unseen(c, o) {
 				cs = append(cs, cand{o, d})
 			}
 		}
@@ -1138,6 +1226,10 @@ func (t *Town) put(c *Client) {
 // Move handles one binary movement message.
 func (t *Town) move(c *Client, b []byte) {
 	if len(b) != 9 {
+		return
+	}
+	if t.held(c) {
+		c.last = t.Now()
 		return
 	}
 	now := t.Now()

@@ -4,7 +4,6 @@ import (
 	"crypto/ed25519"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"net/url"
 	"sort"
 	"strings"
@@ -215,7 +214,7 @@ func (t *Town) trade(c *Client, m *in) {
 		if p := t.People[mk.By]; p != nil {
 			p.Coins += mk.Price
 			t.touch(p)
-			t.news(mk.By, "sale", c.P.Name, fmt.Sprintf("bought your %s for %d candles", mk.Name, mk.Price))
+			t.news(mk.By, "sale", c.P.Name, "bought your %s for %d candles", mk.Name, mk.Price)
 			if o := t.byH[mk.By]; o != nil {
 				t.coins(o, mk.Price, "")
 			}
@@ -246,7 +245,7 @@ func (t *Town) trade(c *Client, m *in) {
 		c.P.Coins -= m.V
 		p.Coins += m.V
 		t.touch(p)
-		t.news(m.H, "sale", c.P.Name, fmt.Sprintf("gave you %d candles", m.V))
+		t.news(m.H, "sale", c.P.Name, "gave you %d candles", m.V)
 		if o := t.byH[m.H]; o != nil {
 			t.coins(o, m.V, "")
 		}

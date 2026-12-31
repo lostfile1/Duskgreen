@@ -52,6 +52,8 @@ type News struct {
 	W string `json:"w,omitempty"` // who
 	M string `json:"m"`
 	T int64  `json:"at"`
+	F string `json:"f,omitempty"` // the sentence before it was filled in, so it can be translated
+	A []any  `json:"a,omitempty"`
 }
 
 type Msg struct {
@@ -116,7 +118,8 @@ type Music struct {
 type Home struct {
 	ID       int             `json:"id"`
 	Owner    string          `json:"owner"`
-	Lot      int             `json:"lot"` // -1 packed away
+	Club     int             `json:"club,omitempty"` // a club's house, not a person's
+	Lot      int             `json:"lot"`            // -1 packed away
 	Name     string          `json:"name"`
 	Access   int             `json:"access"` // 0 everyone, 1 friends, 2 only me and co-builders
 	Pieces   []Piece         `json:"pieces"`
@@ -138,6 +141,7 @@ type Gathering struct {
 	Title string          `json:"title"`
 	When  int64           `json:"when"`
 	Home  int             `json:"home"` // 0 = the green
+	Club  int             `json:"club,omitempty"`
 	Going map[string]bool `json:"going"`
 	Rang  bool            `json:"rang"`
 	Soon  bool            `json:"soon,omitempty"`

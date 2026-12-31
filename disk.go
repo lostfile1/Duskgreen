@@ -21,7 +21,7 @@ type disk struct{ dir string }
 
 func (d disk) Load() (map[string][]byte, error) {
 	out := map[string][]byte{}
-	for _, sub := range []string{"", "people", "homes"} {
+	for _, sub := range []string{"", "people", "homes", "clubs"} {
 		if err := os.MkdirAll(filepath.Join(d.dir, sub), 0o700); err != nil {
 			return nil, err
 		}
@@ -88,7 +88,7 @@ func (d disk) Save(put map[string][]byte, del []string) error {
 			return err
 		}
 	}
-	for _, sub := range []string{"", "people", "homes"} {
+	for _, sub := range []string{"", "people", "homes", "clubs"} {
 		if f, err := os.Open(filepath.Join(d.dir, sub)); err == nil {
 			f.Sync()
 			f.Close()

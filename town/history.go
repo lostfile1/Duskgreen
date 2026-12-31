@@ -171,7 +171,7 @@ func (t *Town) histView(h *Home) []obj {
 
 func (t *Town) hist(c *Client, m *in) {
 	h := t.Homes[m.ID]
-	if h == nil || (h.Owner != c.H && c.P.Role == "") {
+	if h == nil || (!t.runs(c, h) && c.P.Role == "") {
 		return
 	}
 	if m.A == "undo" {

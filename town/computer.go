@@ -328,7 +328,7 @@ func (t *Town) api(c *computer) {
 	vm := c.vm
 	h := c.h
 	vm.G.Set("home", h.Name)
-	if p := t.People[h.Owner]; p != nil {
+	if p := t.People[t.holder(h)]; p != nil {
 		vm.G.Set("owner", p.Name)
 	}
 	// txt is a value as text, cut short before any work is done on it
@@ -438,7 +438,7 @@ func (t *Town) api(c *computer) {
 
 	vm.Def("say", func(vm *lua.VM, a []lua.Value) []lua.Value {
 		s := clean(txt(vm, a, 0, 600), 160)
-		if p := t.People[h.Owner]; s == "" || hasLink(s) || (p != nil && p.Muted > t.Now().Unix()) || !c.bSay.take(t.Now(), 0.6, 4, 1) {
+		if p := t.People[t.holder(h)]; s == "" || hasLink(s) || (p != nil && p.Muted > t.Now().Unix()) || !c.bSay.take(t.Now(), 0.6, 4, 1) {
 			return give(false)
 		}
 		x, _, z, ok := t.spotOf(c)
@@ -448,7 +448,7 @@ func (t *Town) api(c *computer) {
 		t.lines = append(t.lines, heard{x, z, h.ID, t.Now().Unix(), "(computer) " + c.p.Name + " at " + h.Name + ": " + s})
 		b := enc(obj{"t": "csay", "id": h.ID, "r": c.id, "n": c.p.Name, "m": s})
 		for _, o := range t.clients {
-			if t.place_(o) == h.ID && !o.P.Blocks[h.Owner] {
+			if t.place_(o) == h.ID && !o.P.Blocks[t.holder(h)] {
 				t.raw(o, b, false)
 			}
 		}
@@ -650,7 +650,7 @@ func (t *Town) api(c *computer) {
 		if !(n >= 1 && n <= 999) || n != math.Trunc(n) {
 			vm.Fail("charge() takes a whole price from 1 to 999")
 		}
-		if o == nil || len(c.owes) >= 20 || t.Now().Unix()-c.asked[o.H] < 5 || o.P.Blocks[h.Owner] {
+		if o == nil || len(c.owes) >= 20 || t.Now().Unix()-c.asked[o.H] < 5 || o.P.Blocks[t.holder(h)] {
 			return give(false)
 		}
 		for _, x := range c.owes {
@@ -776,7 +776,7 @@ func (t *Town) comp(c *Client, m *in) {
 		t.stopComputer(h, m.R)
 		t.startComputer(h, m.R)
 	case "till":
-		if p == nil || h.Owner != c.H || p.Till == 0 {
+		if p == nil || !t.runs(c, h) || p.Till == 0 {
 			return
 		}
 		n := p.Till
@@ -830,10 +830,10 @@ func (t *Town) pieceGone(h *Home, id int) {
 		return
 	}
 	t.stopComputer(h, id)
-	if o := t.People[h.Owner]; o != nil && p.Till > 0 {
+	if o := t.People[t.holder(h)]; o != nil && p.Till > 0 {
 		o.Coins += p.Till
 		t.touch(o)
-		if oc := t.byH[h.Owner]; oc != nil {
+		if oc := t.byH[t.holder(h)]; oc != nil {
 			t.coins(oc, p.Till, "from the till")
 		}
 	}

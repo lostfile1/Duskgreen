@@ -3,6 +3,7 @@ package town
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"math"
 	"strings"
 	"time"
@@ -107,6 +108,9 @@ func init() {
 		"label":   (*Town).label,
 		"hist":    (*Town).hist,
 		"log":     (*Town).logView,
+		"game":    (*Town).gameMsg,
+		"club":    (*Town).club,
+		"capts":   func(t *Town, c *Client, m *in) { c.capts = m.On && t.Listen != nil },
 		"towns":   (*Town).towns,
 		"export":  (*Town).export,
 		"make":    (*Town).make_,
@@ -218,7 +222,7 @@ func (t *Town) say(c *Client, m *in) {
 				p.Mail = p.Mail[len(p.Mail)-100:]
 			}
 			t.touch(p)
-			t.tell(m.H, 4, c.P.Name+" wrote to you", "It is waiting for you in "+t.St.Name+".", 0)
+			t.tell(m.H, 4, words_("%s wrote to you", c.P.Name), words_("It is waiting for you in %s.", t.St.Name), 0)
 			out["later"] = true
 		}
 		t.send(c, out)
@@ -240,6 +244,7 @@ func (t *Town) voice(c *Client, b []byte) {
 	out = append(out, 2, byte(c.ID), byte(c.ID>>8))
 	out = append(out, b[1:]...)
 	pl := t.place_(c)
+	t.overhear(c, b[1:], pl)
 	for _, o := range t.clients {
 		if o == c || !o.hears || !ok(c, o) || !t.hears(c, o, pl, VoiceRange) {
 			continue
@@ -270,6 +275,10 @@ func (t *Town) load(c *Client, m *in) {
 }
 
 func (t *Town) goTo(c *Client, m *in) {
+	if t.game.roams() && t.game.find(c.H) != nil {
+		t.toast(c, "Not in the middle of a game. Leave it first.")
+		return
+	}
 	switch m.K {
 	case "home":
 		h := t.Homes[m.ID]
@@ -331,26 +340,15 @@ func (t *Town) claim(c *Client, m *in) {
 	if m.V < 0 || m.V > 2 {
 		m.V = 0
 	}
-	h := &Home{ID: t.St.NextHome, Lot: -1, Owner: c.H, Name: clean(c.P.Name+"'s place", 40), Pieces: starter(m.V), Seen: t.Now().Unix(),
-		Plants: map[int]*Plant{}, Music: firstTune()}
-	h.Music.On = m.V == 2
-	for _, p := range h.Pieces {
-		if p[1] == kComputer {
-			h.Progs = map[int]*Prog{p[0]: {Name: "Doorbell", Src: welcomeProgram, On: true}}
-		}
-	}
-	h.Next = len(h.Pieces)
+	h := t.newHome(m.V, clean(c.P.Name+"'s place", 40))
+	h.Owner = c.H
 	if len(t.Homes) > MaxHomes || !t.place(h) {
 		t.toast(c, "Every lot is taken. The host can wake one up by asking around.")
 		return
 	}
-	t.St.NextHome++
-	t.Homes[h.ID] = h
+	t.keepHome(h)
 	c.P.Home, c.P.Trace = h.ID, true
-	t.touchHome(h)
 	t.touch(c.P)
-	t.touchTown()
-	t.homeLight(h.ID)
 	c.loaded[h.ID] = true
 	t.send(c, t.full(h))
 	t.logAct(c, "moved in", h.Name)
@@ -359,6 +357,41 @@ func (t *Town) claim(c *Client, m *in) {
 	c.last = t.Now()
 	t.put(c)
 	t.castAs(c, obj{"t": "toast", "m": c.P.Name + " moved in."})
+}
+
+// newHome is a furnished home that belongs to nobody yet.
+func (t *Town) newHome(style int, name string) *Home {
+	h := &Home{ID: t.St.NextHome, Lot: -1, Name: name, Pieces: starter(style), Seen: t.Now().Unix(), Plants: map[int]*Plant{}, Music: firstTune()}
+	h.Music.On = style == 2
+	for _, p := range h.Pieces {
+		if p[1] == kComputer {
+			h.Progs = map[int]*Prog{p[0]: {Name: "Doorbell", Src: welcomeProgram, On: true}}
+		}
+	}
+	h.Next = len(h.Pieces)
+	return h
+}
+
+func (t *Town) keepHome(h *Home) {
+	t.St.NextHome++
+	t.Homes[h.ID] = h
+	t.touchHome(h)
+	t.touchTown()
+	t.homeLight(h.ID)
+}
+
+// dropHome removes a home for good.
+func (t *Town) dropHome(hm *Home) {
+	for r := range hm.Progs {
+		t.stopComputer(hm, r)
+	}
+	delete(t.overs, hm.ID)
+	t.setLot(hm, -1)
+	delete(t.Homes, hm.ID)
+	n := "homes/" + itoa(hm.ID) + ".json"
+	delete(t.dirty, n)
+	t.gone[n] = true
+	t.cast(obj{"t": "gone", "id": hm.ID})
 }
 
 func validPiece(p *Piece) bool {
@@ -491,7 +524,7 @@ func (h *Home) carry(pr []progIn, id func(int) int) {
 
 // export gives an owner their whole home, programs included.
 func (t *Town) export(c *Client, m *in) {
-	h := t.Homes[c.P.Home]
+	h := t.ownHome(c, m.ID)
 	if h == nil {
 		return
 	}
@@ -509,7 +542,7 @@ func (t *Town) export(c *Client, m *in) {
 }
 
 func (t *Town) homeSet(c *Client, m *in) {
-	h := t.Homes[c.P.Home]
+	h := t.ownHome(c, m.ID)
 	if h == nil {
 		return
 	}
@@ -529,7 +562,7 @@ func (t *Town) homeSet(c *Client, m *in) {
 			}
 		}
 	case "builder":
-		if t.People[m.H] == nil || (m.On && !c.P.Friends[m.H]) {
+		if h.Club != 0 || t.People[m.H] == nil || (m.On && !c.P.Friends[m.H]) {
 			return
 		}
 		if h.Builders == nil {
@@ -537,7 +570,7 @@ func (t *Town) homeSet(c *Client, m *in) {
 		}
 		if m.On {
 			h.Builders[m.H] = true
-			t.news(m.H, "note", c.P.Name, "made you a co-builder of "+h.Name)
+			t.news(m.H, "note", c.P.Name, "made you a co-builder of %s", h.Name)
 		} else {
 			delete(h.Builders, m.H)
 		}
@@ -552,20 +585,23 @@ func (t *Town) homeSet(c *Client, m *in) {
 	t.homeLight(h.ID)
 }
 
-func (t *Town) news(h, kind, who, msg string) {
+func (t *Town) news(h, kind, who, format string, a ...any) {
 	p := t.People[h]
 	if p == nil {
 		return
 	}
-	n := News{kind, who, msg, t.Now().Unix()}
+	n := News{K: kind, W: who, M: fmt.Sprintf(format, a...), T: t.Now().Unix()}
+	if len(a) > 0 {
+		n.F, n.A = format, a
+	}
 	if o := t.byH[h]; o != nil {
 		t.send(o, obj{"t": "news", "n": n})
 		return
 	}
 	p.News = append(p.News, n)
 	switch kind {
-	case "book", "friend", "event":
-		t.tell(h, 4, t.St.Name, who+" "+msg, 0)
+	case "book", "friend", "event", "club":
+		t.tell(h, 4, words_("%s", t.St.Name), words_("%s "+format, append([]any{who}, a...)...), 0)
 	}
 	if len(p.News) > 50 {
 		p.News = p.News[len(p.News)-50:]
@@ -595,12 +631,12 @@ func (t *Town) book(c *Client, m *in) {
 	t.touchHome(h)
 	t.toHome(h, obj{"t": "book", "id": h.ID, "b": h.Book})
 	if h.Owner != c.H {
-		s := "wrote in your guestbook: " + msg
+		s := "wrote in your guestbook: %s"
 		t.earn(c, "book"+h.Owner, 2, "for leaving a note")
 		if fl >= 0 {
-			s = "left a flower and a note: " + msg
+			s = "left a flower and a note: %s"
 		}
-		t.news(h.Owner, "book", c.P.Name, s)
+		t.news(h.Owner, "book", c.P.Name, s, msg)
 	}
 }
 
@@ -682,7 +718,7 @@ func (t *Town) plant(c *Client, m *in) {
 		p.Water = now
 		p.N++
 		if p.By != c.H {
-			t.news(p.By, "water", c.P.Name, "watered your plant at "+h.Name)
+			t.news(p.By, "water", c.P.Name, "watered your plant at %s", h.Name)
 			t.earn(c, "water"+itoa(h.ID)+"."+itoa(m.R), 3, "for watering")
 		}
 	case "pick":
@@ -859,8 +895,23 @@ func (t *Town) event(c *Client, m *in) {
 		if m.On && c.P.Home != 0 {
 			home = c.P.Home
 		}
+		cl := t.Clubs[m.C]
+		if cl != nil {
+			if cl.Members[c.H] == 0 {
+				return
+			}
+			home = cl.House
+		}
 		t.St.NextID++
 		t.St.Events = append(t.St.Events, &Gathering{ID: t.St.NextID, By: c.H, Name: c.P.Name, Title: title, When: m.W, Home: home, Going: map[string]bool{c.H: true}})
+		if cl != nil {
+			t.St.Events[len(t.St.Events)-1].Club = cl.ID
+			for h := range cl.Members {
+				if h != c.H && !t.People[h].Blocks[c.H] {
+					t.news(h, "event", c.P.Name, "planned %s with %s", title, cl.Name)
+				}
+			}
+		}
 		es := t.St.Events
 		for i := len(es) - 1; i > 0 && es[i].When < es[i-1].When; i-- {
 			es[i], es[i-1] = es[i-1], es[i]
@@ -868,7 +919,7 @@ func (t *Town) event(c *Client, m *in) {
 		c.P.Trace = true
 	case "going", "del":
 		for i, e := range t.St.Events {
-			if e.ID != m.ID {
+			if e.ID != m.ID || (!t.mayKnow(c, e) && c.P.Role == "") {
 				continue
 			}
 			if m.A == "del" {
@@ -878,7 +929,7 @@ func (t *Town) event(c *Client, m *in) {
 				t.St.Events = append(t.St.Events[:i], t.St.Events[i+1:]...)
 				for h := range e.Going {
 					if h != c.H {
-						t.news(h, "event", e.Name, "called off "+e.Title)
+						t.news(h, "event", e.Name, "called off %s", e.Title)
 					}
 				}
 				break
@@ -890,7 +941,7 @@ func (t *Town) event(c *Client, m *in) {
 				e.Going[c.H] = true
 				c.P.Trace = true
 				if e.By != c.H {
-					t.news(e.By, "event", c.P.Name, "is coming to "+e.Title)
+					t.news(e.By, "event", c.P.Name, "is coming to %s", e.Title)
 				}
 			} else {
 				delete(e.Going, c.H)
@@ -1032,7 +1083,7 @@ func (t *Town) report(c *Client, m *in) {
 	var lines []string
 	for i := len(t.lines) - 1; i >= 0 && len(lines) < 20; i-- {
 		l := t.lines[i]
-		if t.Now().Unix()-l.t < 900 && (l.place == -1 || (l.place == pl && math.Hypot(l.x-c.x, l.z-c.z) < 40)) {
+		if t.Now().Unix()-l.t < 900 && (l.place == -1 || t.inClub(c, l.place) || (l.place == pl && math.Hypot(l.x-c.x, l.z-c.z) < 40)) {
 			lines = append([]string{l.line}, lines...)
 		}
 	}
@@ -1045,6 +1096,12 @@ func (t *Town) report(c *Client, m *in) {
 	t.touchTown()
 	t.toast(c, "Reported to the host, with the last few lines said nearby.")
 	t.staff()
+}
+
+// inClub says whether a line was said in a club this person belongs to.
+func (t *Town) inClub(c *Client, place int) bool {
+	cl := t.Clubs[-1000-place]
+	return cl != nil && cl.Members[c.H] > 0
 }
 
 func (t *Town) staff() {
@@ -1086,17 +1143,8 @@ func (t *Town) erase(h string, everything bool) {
 	p := t.People[h]
 	if p != nil && everything {
 		if hm := t.Homes[p.Home]; hm != nil {
-			for r := range hm.Progs {
-				t.stopComputer(hm, r)
-			}
-			delete(t.overs, hm.ID)
 			homeName = hm.Name
-			t.setLot(hm, -1)
-			delete(t.Homes, hm.ID)
-			n := "homes/" + itoa(hm.ID) + ".json"
-			delete(t.dirty, n)
-			t.gone[n] = true
-			t.cast(obj{"t": "gone", "id": hm.ID})
+			t.dropHome(hm)
 		}
 		for f := range p.Friends {
 			if q := t.People[f]; q != nil {
@@ -1124,6 +1172,7 @@ func (t *Town) erase(h string, everything bool) {
 			}
 			_ = k
 		}
+		t.clubsForget(h)
 		t.forget(h)
 		t.forgetActs(h, homeName)
 	}
@@ -1276,6 +1325,7 @@ func (t *Town) host(c *Client, m *in) {
 			return
 		}
 		t.St.Bans[m.H] = Ban{p.Name, now.Unix()}
+		t.clubsForget(m.H)
 		if o != nil && o.ip != "" {
 			t.St.IPBans[t.ipHash(o.ip)] = now.Unix() + 7*86400
 		}

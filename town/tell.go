@@ -2,13 +2,31 @@ package town
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"unicode/utf8"
 )
 
+// phrase is a sentence and what fills its gaps, so the browser it reaches can
+// say it in its own language.
+type phrase []any
+
+func words_(f string, a ...any) phrase {
+	for i := range a {
+		if s, is := a[i].(string); is {
+			if r := []rune(s); len(r) > 150 {
+				a[i] = string(r[:149]) + "…"
+			}
+		}
+	}
+	return append(phrase{f}, a...)
+}
+
+func (p phrase) String() string { return fmt.Sprintf(p[0].(string), p[1:]...) }
+
 // tell sends a notification to someone who is not here and asked for them.
 // kind: 1 friends arriving, 2 plans, 4 messages. At most a handful a day.
-func (t *Town) tell(h string, kind int, title, body string, home int) {
+func (t *Town) tell(h string, kind int, title, body phrase, home int) {
 	p := t.People[h]
 	if p == nil || t.Push == nil || len(p.Subs) == 0 || p.Quiet&kind != 0 || t.byH[h] != nil {
 		return
@@ -21,10 +39,7 @@ func (t *Town) tell(h string, kind int, title, body string, home int) {
 	if !b.take(t.Now(), 8.0/86400, 5, 1) {
 		return
 	}
-	if r := []rune(body); len(r) > 180 {
-		body = string(r[:179]) + "…"
-	}
-	m, _ := json.Marshal(obj{"title": title, "body": body, "k": kind, "home": home})
+	m, _ := json.Marshal(obj{"title": title.String(), "body": body.String(), "ti": title, "bo": body, "k": kind, "home": home})
 	for _, s := range p.Subs {
 		t.Push(h, s, m)
 	}
