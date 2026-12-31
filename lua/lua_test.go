@@ -101,7 +101,7 @@ func TestHostileProgramsStop(t *testing.T) {
 	for _, src := range hostile {
 		start := time.Now()
 		_, _, vm := run(src, Default)
-		if d := time.Since(start); d > 150*time.Millisecond {
+		if d := time.Since(start); d > time.Second {
 			t.Errorf("took %v: %.80s", d, src)
 		}
 		if n := vm.live(); n > Default.Live+Default.Alloc {

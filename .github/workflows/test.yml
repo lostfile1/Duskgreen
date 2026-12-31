@@ -50,7 +50,7 @@ jobs:
       - run: go build -o duskgreen . && GOOS=js GOARCH=wasm go build -o /dev/null ./cmd/demo
       - name: Two towns, three browsers
         working-directory: web
-        run: npm i --no-save playwright@1.56.1 && npx playwright install --with-deps chromium && node test/browser.mjs ../duskgreen
+        run: npm i --no-save playwright@1.63.0 && CHROME=$(which google-chrome) node test/browser.mjs ../duskgreen
   installer:
     runs-on: ubuntu-latest
     steps:

@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -79,6 +80,7 @@ type Town struct {
 	dirty  map[string]bool
 	gone   map[string]bool
 	saveMu sync.Mutex
+	busy   atomic.Bool
 	saving sync.WaitGroup
 
 	nextID   uint16
@@ -319,6 +321,12 @@ func (t *Town) touchTown()        { t.dirty["town.json"] = true }
 // Flush writes whatever changed. Encoding happens here; the disk work happens
 // off to the side so a slow disk never freezes the world.
 func (t *Town) Flush(wait bool) error {
+	if !wait && t.busy.Load() {
+		return nil // one save at a time, so an older copy can never land on a newer one
+	}
+	if wait {
+		t.saving.Wait()
+	}
 	t.failMu.Lock()
 	for _, f := range t.failed { // whatever did not make it to disk last time
 		for _, n := range f[0] {
@@ -401,7 +409,11 @@ func (t *Town) Flush(wait bool) error {
 		}
 		return err
 	}
-	go work()
+	t.busy.Store(true)
+	go func() {
+		defer t.busy.Store(false)
+		work()
+	}()
 	return nil
 }
 

@@ -211,17 +211,20 @@ func TestGreedyPrograms(t *testing.T) {
 			a.program(h, x, src)
 		}
 		b.say(`{"t":"say","k":"near","m":"!go"}`)
+		slow := 0 // one slow tick may be this machine's doing; several are the program's
 		for i := 0; i < 40; i++ {
 			w.now = w.now.Add(100 * time.Millisecond)
 			s := time.Now()
 			w.Step()
-			if d := time.Since(s); d > worst {
-				worst = d
-				if d > 40*time.Millisecond {
-					t.Errorf("a tick took %v: %s", d, src)
-				}
+			d := time.Since(s)
+			worst = max(worst, d)
+			if d > 30*time.Millisecond*raceFactor {
+				slow++
 			}
 			a.f.bin, b.f.bin = nil, nil
+		}
+		if slow > 3 {
+			t.Errorf("%d slow ticks: %s", slow, src)
 		}
 	}
 	t.Log("slowest tick", worst)

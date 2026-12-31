@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"time"
 
 	"duskgreen/lua"
 )
@@ -189,7 +190,7 @@ func (t *Town) stepComputers() {
 			}
 		}
 	}
-	left := townSteps
+	left, began := townSteps, time.Now() // counted steps, and a real clock in case they mislead
 	for i := range order { // a different one goes first each time
 		c := order[(i+t.tickN)%len(order)]
 		if c.err == "" {
@@ -212,7 +213,7 @@ func (t *Town) stepComputers() {
 				}
 			}
 		}
-		for len(c.queue) > 0 && left > 0 && c.err == "" && c.bSteps.take(t.Now(), 100000, 60000, 1) {
+		for len(c.queue) > 0 && left > 0 && time.Since(began) < 8*time.Millisecond && c.err == "" && c.bSteps.take(t.Now(), 100000, 60000, 1) {
 			ev := c.queue[0]
 			c.queue = c.queue[1:]
 			_, err := c.vm.Call(ev.fn, ev.a...)
@@ -336,8 +337,9 @@ func (t *Town) api(c *computer) {
 			return ""
 		}
 		s := vm.ToString(a[i])
-		vm.Step(30)
-		return strings.ToValidUTF8(s[:min(len(s), n)], "?")
+		s = s[:min(len(s), n)]
+		vm.Step(100 + 2*len(s)) // tidying text is slow work, letter by letter
+		return strings.ToValidUTF8(s, "?")
 	}
 	kinds := map[string]bool{"use": true, "near": true, "leave": true, "say": true, "message": true}
 	vm.Def("on", func(vm *lua.VM, a []lua.Value) []lua.Value {
@@ -473,6 +475,7 @@ func (t *Town) api(c *computer) {
 		for _, o := range t.all() {
 			if t.place_(o) == h.ID && math.Hypot(o.x-x, o.z-z) < 12 && n < 50 {
 				n++
+				vm.Step(40)
 				vm.Mem(300)
 				l.Set(float64(n), whoIs(o))
 			}
@@ -496,7 +499,7 @@ func (t *Town) api(c *computer) {
 	// remembering
 	vm.Def("save", func(vm *lua.VM, a []lua.Value) []lua.Value {
 		k := vm.ArgStr("save", a, 0)
-		vm.Step(20 + len(c.p.Data)*2)
+		vm.Step(100 + len(c.p.Data)*4)
 		if len(k) > 40 {
 			vm.Fail("a name for save() can have 40 letters")
 		}
@@ -560,7 +563,7 @@ func (t *Town) api(c *computer) {
 	// things in the home that have a name
 	vm.Def("thing", func(vm *lua.VM, a []lua.Value) []lua.Value {
 		name := clean(txt(vm, a, 0, 100), 20)
-		vm.Step(20 + len(h.Labels))
+		vm.Step(200 + 2*len(h.Labels))
 		vm.Mem(1500)
 		var ids []int
 		for id, n := range h.Labels {
