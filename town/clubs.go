@@ -50,6 +50,9 @@ func (t *Town) holder(h *Home) string {
 	if cl := t.clubOf(h); cl != nil {
 		return cl.head()
 	}
+	if h.Public {
+		return ""
+	}
 	return h.Owner
 }
 
@@ -67,12 +70,15 @@ func (t *Town) runs(c *Client, h *Home) bool {
 	if cl := t.clubOf(h); cl != nil {
 		return cl.Members[c.H] >= roleKeeper
 	}
+	if h.Public {
+		return c.P.Role != ""
+	}
 	return h.Owner == c.H
 }
 
 // ownHome is the home a settings message is about.
 func (t *Town) ownHome(c *Client, id int) *Home {
-	if h := t.Homes[id]; h != nil && h.Club != 0 {
+	if h := t.Homes[id]; h != nil && (h.Club != 0 || h.Public) {
 		if t.runs(c, h) {
 			return h
 		}

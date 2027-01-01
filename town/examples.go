@@ -65,6 +65,11 @@ func (t *Town) AddExamples() {
 		t.place(h)
 		t.touchHome(h)
 	}
+	cafe := t.newHome(6, "The café")
+	cafe.Owner, cafe.Public = "public", true
+	if t.place(cafe) {
+		t.keepHome(cafe)
+	}
 	for id, h := range t.Homes {
 		if id == CommonsID || h.Owner != "example" {
 			continue

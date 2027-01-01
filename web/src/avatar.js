@@ -54,6 +54,7 @@ function parts(l) {
   return [head, body, arm, leg];
 }
 
+const ROD = build([['b', 0, -.5, .55, .035, .035, 2.1, '#6b4630', 0, -.95], ['b', 0, -.52, 0, .05, .16, .05, '#2f3440']]);
 export class Avatar {
   constructor(look, mat) { this.g = new THREE.Group(); this.mat = mat; this.t = Math.random() * 9; this.setLook(look); this.emo = -1; this.emoT = 0; }
   setLook(look) {
@@ -64,13 +65,13 @@ export class Avatar {
     this.geos = [h, b, a, l];
     const mk = (g, x, y) => { const m = new THREE.Mesh(g, this.mat); m.position.set(x, y, 0); m.matrixAutoUpdate = true; this.g.add(m); return m; };
     this.body = mk(b, 0, .56); this.head = mk(h, 0, 1.2);
-    this.armL = mk(a, -.29, 1.12); this.armR = mk(a, .29, 1.12); this.legL = mk(l, -.11, .58); this.legR = mk(l, .11, .58);
+    this.armL = mk(a, -.29, 1.12); this.armR = mk(a, .29, 1.12); this.rod = new THREE.Mesh(ROD, this.mat); this.rod.visible = false; this.armR.add(this.rod); this.legL = mk(l, -.11, .58); this.legR = mk(l, .11, .58);
     this.g.scale.setScalar([.82, .92, 1, 1.1][look[8] % 4]);
     this.h = 1.8 * this.g.scale.x;
   }
   dispose() { this.geos?.forEach(g => g.dispose()); this.g.clear(); }
   emote(v) { this.emo = v; this.emoT = 2.4; }
-  // an: 0 idle 1 walk 2 run 3 air 4 sit 5 dance 6 lie down
+  // an: 0 idle 1 walk 2 run 3 air 4 sit 5 dance 6 lie down 7 fishing
   step(dt, an) {
     const s = this; s.t += dt * (an === 2 ? 12 : an === 1 ? 8 : an === 5 ? 7 : 2);
     const w = Math.sin(s.t), amp = an === 2 ? 1 : an === 1 ? .55 : 0, k = Math.min(1, dt * 14);
@@ -81,6 +82,7 @@ export class Avatar {
     if (an === 4) { y = -.44; lL = lR = -1.5; aL = aR = -.5; }
     if (an === 5) { y = Math.abs(w) * .1; aL = -1.8 + w * .7; aR = -1.8 - w * .7; hz = w * .18; turn = Math.sin(s.t / 2) * .5; lL = w * .35; lR = -w * .35; }
     if (an === 6) { lean = -1.5; y = .25; }
+    if (an === 7) { aR = -1.25 + w * .03; aL = -.2; y = w * .006; } if (s.rod.visible !== (an === 7)) s.rod.visible = an === 7;
     if (s.emoT > 0) {
       s.emoT -= dt; const f = Math.sin(s.emoT * 14);
       if (s.emo === 0) { aRz = 2.6 + f * .3; aR = 0; }

@@ -19,7 +19,7 @@ const (
 
 func (t *Town) wantsCaptions(c *Client, place int) bool {
 	for _, o := range t.clients {
-		if o != c && o.capts && ok(c, o) && t.hears(c, o, place, VoiceRange) {
+		if o != c && o.capts && ok(c, o) && t.hears(c, o, place, t.reach(c, VoiceRange)) {
 			return true
 		}
 	}
@@ -74,7 +74,7 @@ func (t *Town) caption(c *Client, text string) {
 	}
 	b, pl := enc(obj{"t": "cap", "id": c.ID, "h": c.H, "n": c.P.Name, "m": text}), t.place_(c)
 	for _, o := range t.clients {
-		if o.capts && ok(c, o) && (o == c || (t.place_(o) == pl && math.Hypot(c.x-o.x, c.z-o.z) < VoiceRange+4)) {
+		if o.capts && ok(c, o) && (o == c || (t.place_(o) == pl && math.Hypot(c.x-o.x, c.z-o.z) < t.reach(c, VoiceRange)+4)) {
 			t.raw(o, b, false)
 		}
 	}

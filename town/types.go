@@ -89,7 +89,10 @@ type Person struct {
 	From      string          `json:"from,omitempty"`    // home town, if elsewhere
 	Subs      []Sub           `json:"subs,omitempty"`    // browsers that asked to be told things
 	Quiet     int             `json:"quiet,omitempty"`   // bits: 1 friends, 2 plans, 4 messages are off
-	Trace     bool            `json:"trace,omitempty"`   // left something behind, so keep
+	Trace     bool            `json:"trace,omitempty"`
+	Came      string          `json:"came,omitempty"` // the last day this visit was counted
+	Back      bool            `json:"back,omitempty"` // has come again after the first day
+	Fish      map[int][2]int  `json:"fish,omitempty"` // kind: how many, biggest   // left something behind, so keep
 }
 
 type Entry struct {
@@ -118,8 +121,9 @@ type Music struct {
 type Home struct {
 	ID       int             `json:"id"`
 	Owner    string          `json:"owner"`
-	Club     int             `json:"club,omitempty"` // a club's house, not a person's
-	Lot      int             `json:"lot"`            // -1 packed away
+	Club     int             `json:"club,omitempty"`   // a club's house, not a person's
+	Public   bool            `json:"public,omitempty"` // the town's: anyone comes in, the host builds
+	Lot      int             `json:"lot"`              // -1 packed away
 	Name     string          `json:"name"`
 	Access   int             `json:"access"` // 0 everyone, 1 friends, 2 only me and co-builders
 	Pieces   []Piece         `json:"pieces"`
@@ -223,4 +227,8 @@ type State struct {
 	About     string              `json:"about,omitempty"`
 	Known     map[string]*Listing `json:"known,omitempty"`
 	Hidden    map[string]bool     `json:"hidden,omitempty"`
+	Days      []Day               `json:"days,omitempty"`
+	Proj      map[string]*Project `json:"proj,omitempty"`
+	Cur       string              `json:"cur,omitempty"`
+	Catch     *Catch              `json:"catch,omitempty"`
 }

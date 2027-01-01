@@ -781,6 +781,12 @@ func (t *Town) comp(c *Client, m *in) {
 		}
 		n := p.Till
 		p.Till = 0
+		if h.Public { // what a public place earns goes towards what the town is building
+			if t.fund("", n) > 0 {
+				t.toast(c, "%d candles went towards what the town is building.", n)
+			}
+			return
+		}
 		c.P.Coins += n
 		t.touch(c.P)
 		t.coins(c, n, "from the till")

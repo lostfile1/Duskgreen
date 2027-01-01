@@ -54,6 +54,8 @@ type Client struct {
 	hears    bool // wants voice
 	capts    bool // wants to read it
 	phrase   [][]byte
+	fishAt   time.Time // when the fish bites; zero when not fishing
+	fishBy   time.Time // and how long it stays on
 	spoke    time.Time
 	speakers map[uint16]time.Time
 	joined   time.Time
@@ -521,7 +523,7 @@ func (t *Town) head(h *Home) obj {
 		}
 	}
 	return obj{"id": h.ID, "o": h.Owner, "on": name, "n": h.Name, "a": h.Access, "x": round2(s.X), "z": round2(s.Z), "r": math.Round(s.R*1e5) / 1e5,
-		"c": len(h.Pieces), "in": in, "club": h.Club, "seen": h.Seen}
+		"c": len(h.Pieces), "in": in, "club": h.Club, "pub": h.Public, "seen": h.Seen}
 }
 
 func (t *Town) full(h *Home) obj {
@@ -757,6 +759,7 @@ func (t *Town) Join(peer Peer, r JoinReq) (*Client, string) {
 	}
 	t.clubsArrive(h)
 	t.clients[c.ID], t.byH[h] = c, c
+	t.countVisit(p, isNew)
 
 	homes := []obj{}
 	for _, id := range t.homeIDs() {
@@ -774,7 +777,7 @@ func (t *Town) Join(peer Peer, r JoinReq) (*Client, string) {
 	w := obj{"t": "welcome", "id": c.ID, "h": h, "new": isNew, "now": now.UnixMilli(), "town": obj{"name": t.St.Name, "note": t.St.Note, "rules": t.St.Rules, "closed": t.St.Invite != ""},
 		"homes": homes, "people": people, "wall": pack4(t.St.Wall), "music": t.St.Music, "events": t.eventsView(c), "news": news, "mail": mail,
 		"lanterns": Lanterns, "score": t.St.Score, "ball": t.ball[:3], "echoes": t.echoesView(c), "away": now.Unix() - p.Seen, "blooms": p.Blooms,
-		"noecho": p.NoEcho, "role": p.Role, "home": p.Home, "thirsty": t.thirsty(c), "vapid": t.VAPID, "quiet": p.Quiet, "subs": len(p.Subs), "coins": p.Coins, "gates": t.St.Gates, "from": p.From, "apart": apart, "kinds": KindCount, "capts": t.Listen != nil}
+		"noecho": p.NoEcho, "role": p.Role, "home": p.Home, "thirsty": t.thirsty(c), "vapid": t.VAPID, "quiet": p.Quiet, "subs": len(p.Subs), "coins": p.Coins, "gates": t.St.Gates, "from": p.From, "apart": apart, "kinds": KindCount, "capts": t.Listen != nil, "fish": p.Fish, "catch": t.St.Catch}
 	if isNew {
 		w["away"] = 0
 	}
@@ -785,6 +788,7 @@ func (t *Town) Join(peer Peer, r JoinReq) (*Client, string) {
 	t.send(c, t.boardView(c))
 	t.send(c, t.runsView())
 	t.send(c, t.friendsView(c))
+	t.send(c, t.projView(c))
 	cv := t.clubsView(c)
 	cv["since"] = p.Seen
 	t.send(c, cv)
@@ -888,6 +892,7 @@ func (t *Town) leave(c *Client) {
 		delete(t.byH, c.H)
 	}
 	c.dead = true
+	t.today().Sec += int(t.Now().Sub(c.joined).Seconds())
 	t.spots[c.H] = lastSpot{c.x, c.y, c.z, t.Now()}
 	now := t.Now().Unix()
 	c.P.Seen = now
@@ -937,6 +942,7 @@ func (t *Town) Step() {
 	t.stepBall(Tick.Seconds())
 	t.stepComputers()
 	t.stepGame()
+	t.stepFishing()
 	t.stepCaptions()
 	t.sendPositions()
 	if t.tickN%5 == 0 {
@@ -1056,7 +1062,7 @@ func (t *Town) eventsChanged() {
 func (t *Town) sweep(now time.Time) {
 	for _, id := range t.homeIDs() {
 		h := t.Homes[id]
-		if id != CommonsID && h.Lot >= 0 && t.byH[h.Owner] == nil && now.Unix()-h.Seen > int64(SleepAfter.Seconds()) {
+		if id != CommonsID && !h.Public && h.Lot >= 0 && t.byH[h.Owner] == nil && now.Unix()-h.Seen > int64(SleepAfter.Seconds()) {
 			t.setLot(h, -1)
 			t.touchHome(h)
 			t.cast(obj{"t": "gone", "id": id})
@@ -1147,6 +1153,9 @@ func (t *Town) place_(c *Client) int {
 func (t *Town) mayBuild(c *Client, h *Home) bool {
 	if cl := t.clubOf(h); cl != nil {
 		return cl.Members[c.H] > 0
+	}
+	if h.Public {
+		return c.P.Role != ""
 	}
 	return h.ID != CommonsID && (h.Owner == c.H || h.Builders[c.H])
 }

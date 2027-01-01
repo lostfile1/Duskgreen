@@ -114,6 +114,7 @@ export const voice = {
     const t = ctx.currentTime; if (w.at < t + .01) w.at = t + .12; if (w.at > t + .6) return;
     s.start(w.at); w.at += buf.duration; w.last = performance.now();
   },
+  far(id, on) { const w = this.who.get(id); if (w && !!w.far !== on) { w.far = on; w.pan.maxDistance = on ? 66 : 24; w.pan.refDistance = on ? 14 : 3; } }, // someone on the stage
   place(id, x, y, z) { const w = this.who.get(id); if (w) { w.pan.positionX.value = x; w.pan.positionY.value = y; w.pan.positionZ.value = z; } },
   ears(x, y, z, yaw) { const l = ctx?.listener; if (!l) return; if (l.positionX) { l.positionX.value = x; l.positionY.value = y; l.positionZ.value = z; l.forwardX.value = -Math.sin(yaw); l.forwardY.value = 0; l.forwardZ.value = -Math.cos(yaw); } else { l.setPosition(x, y, z); l.setOrientation(-Math.sin(yaw), 0, -Math.cos(yaw), 0, 1, 0); } },
 };

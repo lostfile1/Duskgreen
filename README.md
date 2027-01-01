@@ -87,6 +87,20 @@ and could use a native speaker's eye. To add one, copy a file in
 `node test/strings.mjs` says what is missing. What people write themselves is
 not translated.
 
+### Is anyone coming back?
+
+Under **You**, **Visitors** shows how many people came each day, how many were
+new, and how many newcomers returned on a later day. That last number is the
+one that says whether a town is working. Only counts are kept: nothing in them
+says who anyone is.
+
+### Public buildings
+
+Under **You**, the host can add buildings that belong to the town: a café, a
+library, a hall. Anyone can walk in, plans can be held there, and only the
+host and helpers can build in them. Whatever their vending machines earn goes
+towards the town's current project.
+
 ### House rules
 
 Under **You**, the host can write rules that newcomers see and agree to before
@@ -138,6 +152,8 @@ machines, quizzes, games. See [Programming the computers](docs/PROGRAMMING.md).
 |---|---|
 | Empty worlds (Horizon Worlds, Decentraland) | One green where everyone arrives, never split into copies. Things people leave behind still work when they are gone: notes, drawings, plants, guestbooks, ghost races, labelled echoes of real visitors. Plans with a bell, so people come at the same time. Photos carry a link that brings friends to the very spot |
 | Everyone starts with an empty lot | A finished home from the first minute, from twelve kinds: cottage, castle, windmill, treehouse and more |
+| Nothing to work towards | The town builds things together: a fountain, a stage that carries your voice, a clock tower, a lighthouse, a big wheel to ride. Everyone chips in candles, and the helpers' names stay on it |
+| Nothing to do alone | A pond with eighteen things to catch, some only at night and one only when three people fish together, and a book to collect them in |
 | Nothing to do | **Now** always lists real things to do at this moment, with a button that takes you there. Tag, hide and seek, and draw and guess start in one tap |
 | No reason to come back | Clubs: a few people with a house they build together, a chat that waits for you, and their own plans |
 | Hours of learning, downloads, headsets (Second Life, Horizon) | A link, a name, and you are in. Works on phones. VR is optional |
@@ -145,7 +161,7 @@ machines, quizzes, games. See [Programming the computers](docs/PROGRAMMING.md).
 | Lag from unlimited user content (VRChat, Second Life) | Everything is made from 63 shared shapes. 500 pieces a home; drawing resolution drops before frame rate does |
 | Harassment (VRChat, Horizon) | Blocks are mutual, instant and enforced by the server. Voice is off until you turn it on. Nobody can stand in your face. Private messages are for friends. Homes can be locked. Reports carry the last lines said |
 | Nothing for makers to do beyond decorating | Computers anyone can program, and objects people make, sell and carry between towns |
-| Land and coin speculation (Decentraland) | Land is free, one home each. Candles are earned by taking part and can never be bought or cashed out |
+| Land and coin speculation (Decentraland) | Land is free, one home each. Candles are earned by taking part and can never be bought or cashed out. What they are mostly for is building things the whole town shares |
 | It shut down and took everything (AltspaceVR, Rec Room) | Every town is somebody's own server. Homes export as JSON and GLB. Objects are signed by their maker and move between towns |
 
 ## What makes it a metaverse
@@ -184,7 +200,7 @@ Go 1.24 or newer, and Node for the client.
 
     cd web && npm install && node build.mjs && cd .. && go build -o duskgreen .
     go test ./...
-    ./build.sh 0.4.0                       # downloads for every system, in release/
+    ./build.sh 0.5.0                       # downloads for every system, in release/
     go run ./cmd/crowd -n 200 -for 1m      # fill a test town (start it with -proxy)
 
 `town/` is the whole world and knows nothing of networks; `ws/` is the

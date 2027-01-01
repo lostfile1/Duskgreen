@@ -109,6 +109,9 @@ func init() {
 		"hist":    (*Town).hist,
 		"log":     (*Town).logView,
 		"styles":  (*Town).styles,
+		"stats":   (*Town).statsView,
+		"proj":    (*Town).project,
+		"fish":    (*Town).fish,
 		"game":    (*Town).gameMsg,
 		"club":    (*Town).club,
 		"capts":   func(t *Town, c *Client, m *in) { c.capts = m.On && t.Listen != nil },
@@ -189,7 +192,7 @@ func (t *Town) say(c *Client, m *in) {
 		}
 		b, heardBy := enc(out), 0
 		for _, o := range t.clients {
-			if ok(c, o) && t.hears(c, o, pl, HearRange) {
+			if ok(c, o) && t.hears(c, o, pl, t.reach(c, HearRange)) {
 				t.raw(o, b, false)
 				heardBy++
 			}
@@ -247,7 +250,7 @@ func (t *Town) voice(c *Client, b []byte) {
 	pl := t.place_(c)
 	t.overhear(c, b[1:], pl)
 	for _, o := range t.clients {
-		if o == c || !o.hears || !ok(c, o) || !t.hears(c, o, pl, VoiceRange) {
+		if o == c || !o.hears || !ok(c, o) || !t.hears(c, o, pl, t.reach(c, VoiceRange)) {
 			continue
 		}
 		// at most eight voices at once, so a crowd never swamps anyone
@@ -313,6 +316,18 @@ func (t *Town) goTo(c *Client, m *in) {
 			}
 		}
 		t.toast(f, "%s came to find you.", c.P.Name)
+	case "pond":
+		c.x, c.z = -13.5, -24
+	case "site":
+		ok := false
+		for _, p := range projects {
+			if p.id == m.H {
+				c.x, c.z, ok = p.x-3.2-float64(len(p.id)%2), p.z+4.4, true
+			}
+		}
+		if !ok {
+			return
+		}
 	case "wall":
 		c.x, c.z = 0, -23
 	case "music":
@@ -564,7 +579,7 @@ func (t *Town) homeSet(c *Client, m *in) {
 			}
 		}
 	case "builder":
-		if h.Club != 0 || t.People[m.H] == nil || (m.On && !c.P.Friends[m.H]) {
+		if h.Club != 0 || h.Public || t.People[m.H] == nil || (m.On && !c.P.Friends[m.H]) {
 			return
 		}
 		if h.Builders == nil {
@@ -897,6 +912,9 @@ func (t *Town) event(c *Client, m *in) {
 		if m.On && c.P.Home != 0 {
 			home = c.P.Home
 		}
+		if h := t.Homes[m.ID]; h != nil && h.Public && h.Lot >= 0 {
+			home = h.ID
+		}
 		cl := t.Clubs[m.C]
 		if cl != nil {
 			if cl.Members[c.H] == 0 {
@@ -1175,6 +1193,7 @@ func (t *Town) erase(h string, everything bool) {
 			_ = k
 		}
 		t.clubsForget(h)
+		t.placesForget(h)
 		t.forget(h)
 		t.forgetActs(h, homeName)
 	}
@@ -1303,7 +1322,7 @@ func (t *Town) host(c *Client, m *in) {
 		who = p.Name
 	}
 	if what := map[string]string{"mute": "muted", "kick": "sent out", "ban": "banned", "unban": "unbanned", "clean": "cleared the marks of", "wipe": "wiped the wall", "undo": "took back all building by",
-		"role": "changed the role of", "name": "renamed the town", "rules": "changed the rules", "invite": "changed the invite code", "gate": "opened a gate", "ungate": "closed a gate", "scripts": "switched computers on or off", "list": "changed the listing"}[m.A]; what != "" {
+		"role": "changed the role of", "name": "renamed the town", "rules": "changed the rules", "invite": "changed the invite code", "gate": "opened a gate", "ungate": "closed a gate", "scripts": "switched computers on or off", "list": "changed the listing", "public": "opened a public building", "unpublic": "closed a public building", "project": "chose what the town builds next"}[m.A]; what != "" {
 		t.logAct2(c, what, who, m.H)
 	}
 	switch m.A {
@@ -1328,6 +1347,7 @@ func (t *Town) host(c *Client, m *in) {
 		}
 		t.St.Bans[m.H] = Ban{p.Name, now.Unix()}
 		t.clubsForget(m.H)
+		t.placesForget(m.H)
 		if o != nil && o.ip != "" {
 			t.St.IPBans[t.ipHash(o.ip)] = now.Unix() + 7*86400
 		}
@@ -1358,12 +1378,38 @@ func (t *Town) host(c *Client, m *in) {
 				break
 			}
 		}
-	case "role", "name", "rules", "invite", "gate", "ungate", "scripts", "list", "meet", "hide", "showlist":
+	case "role", "name", "rules", "invite", "gate", "ungate", "scripts", "list", "meet", "hide", "showlist", "public", "unpublic", "project":
 		if c.P.Role != "host" {
 			t.toast(c, "Only the host can do that.")
 			return
 		}
 		switch m.A {
+		case "public":
+			name := clean(m.N, 40)
+			if name == "" {
+				return
+			}
+			if t.publicHomes() >= maxPublic {
+				t.toast(c, "A town can have %d public buildings.", maxPublic)
+				return
+			}
+			h := t.newHome(max(0, min(m.V, Styles-1)), name)
+			h.Owner, h.Public = "public", true
+			if len(t.Homes) > MaxHomes || !t.place(h) {
+				t.toast(c, "Every lot is taken. The host can wake one up by asking around.")
+				return
+			}
+			t.keepHome(h)
+			t.toast(c, "%s is open to everyone.", name)
+		case "unpublic":
+			if h := t.Homes[m.ID]; h != nil && h.Public {
+				t.dropHome(h)
+			}
+		case "project":
+			if t.proj(m.K) != nil && !t.built(m.K) {
+				t.St.Cur = m.K
+				t.projChanged()
+			}
 		case "scripts":
 			t.St.NoScripts = !m.On
 			if t.St.NoScripts {
