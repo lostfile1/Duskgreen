@@ -49,6 +49,8 @@ jobs:
       - name: The built client matches its source
         working-directory: web
         run: npm ci && node test/strings.mjs && node build.mjs && git diff --exit-code dist
+      - name: Every floor of every building can be walked to
+        run: BUILDINGS=$PWD/buildings.json go test ./town -run Dump && node web/test/walk.mjs < buildings.json
       - run: go build -o duskgreen . && GOOS=js GOARCH=wasm go build -o /dev/null ./cmd/demo
       - name: Two towns, three browsers
         working-directory: web

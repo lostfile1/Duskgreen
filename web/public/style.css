@@ -71,3 +71,4 @@ textarea.code,pre.code{font:14px/1.45 ui-monospace,Menlo,Consolas,"DejaVu Sans M
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 #hud:has(#game:not([hidden]))~#toast{top:calc(162px + var(--st))}#sheet .word button{margin-left:12px;padding:6px 10px 4px;min-height:38px}
+.houses{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px;margin-top:12px}.houses button{display:flex;flex-direction:column;align-items:center;text-align:center;padding:8px 8px 10px;font-weight:400;line-height:1.2}.houses img{width:100%;max-width:150px;aspect-ratio:1;background:#c9d5f3;border-radius:6px;margin-bottom:8px}.houses small{display:block;margin-top:3px;color:#4b5582}

@@ -108,6 +108,7 @@ func init() {
 		"label":   (*Town).label,
 		"hist":    (*Town).hist,
 		"log":     (*Town).logView,
+		"styles":  (*Town).styles,
 		"game":    (*Town).gameMsg,
 		"club":    (*Town).club,
 		"capts":   func(t *Town, c *Client, m *in) { c.capts = m.On && t.Listen != nil },
@@ -337,7 +338,7 @@ func (t *Town) claim(c *Client, m *in) {
 	if c.P.Home != 0 {
 		return
 	}
-	if m.V < 0 || m.V > 2 {
+	if m.V < 0 || m.V >= Styles {
 		m.V = 0
 	}
 	h := t.newHome(m.V, clean(c.P.Name+"'s place", 40))
@@ -361,14 +362,9 @@ func (t *Town) claim(c *Client, m *in) {
 
 // newHome is a furnished home that belongs to nobody yet.
 func (t *Town) newHome(style int, name string) *Home {
-	h := &Home{ID: t.St.NextHome, Lot: -1, Name: name, Pieces: starter(style), Seen: t.Now().Unix(), Plants: map[int]*Plant{}, Music: firstTune()}
+	h := &Home{ID: t.St.NextHome, Lot: -1, Name: name, Seen: t.Now().Unix(), Plants: map[int]*Plant{}, Music: firstTune()}
 	h.Music.On = style == 2
-	for _, p := range h.Pieces {
-		if p[1] == kComputer {
-			h.Progs = map[int]*Prog{p[0]: {Name: "Doorbell", Src: welcomeProgram, On: true}}
-		}
-	}
-	h.Next = len(h.Pieces)
+	h.furnish(style)
 	return h
 }
 
@@ -551,6 +547,12 @@ func (t *Town) homeSet(c *Client, m *in) {
 		if n := clean(m.N, 40); n != "" {
 			h.Name = n
 		}
+	case "style":
+		if m.V < 0 || m.V >= Styles || !c.bTown.take(t.Now(), 0.25, 4, 1) {
+			return
+		}
+		t.restyle(h, m.V)
+		t.logAct(c, "rebuilt "+h.Name, "")
 	case "access":
 		if m.V >= 0 && m.V <= 2 {
 			h.Access = m.V

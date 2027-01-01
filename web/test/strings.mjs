@@ -11,7 +11,7 @@ for (const f of readdirSync(new URL('../src', import.meta.url)).filter(f => f.en
   if (n.type === 'CallExpression' && n.callee.name === 'T' && n.arguments[0]) leaf(n.arguments[0]).forEach(add);
   if (n.type === 'CallExpression' && n.callee.name === 'plural') { const [a, b] = [n.arguments[1]?.value, n.arguments[2]?.value]; if (a) { add('{0} ' + a); add('{0} ' + (b || a + 's')); } }
   const name = n.type === 'VariableDeclarator' && n.id.name;
-  if (['EMOTES', 'GAMES', 'cats', 'PUSHED'].includes(name)) strs(n.init).filter(s => /^[A-Z{]/.test(s)).forEach(add);
+  if (['EMOTES', 'HOUSES', 'GAMES', 'cats', 'PUSHED'].includes(name)) strs(n.init).filter(s => /^[A-Z{]/.test(s)).forEach(add);
   if (name === 'ACTS') strs(n.init).forEach(s => add(s + '{0}'));
   if (name === 'DO') n.init.elements.forEach(e => add(e.elements[1].value));
   if (name === 'DOCK') n.init.elements.forEach(e => add(e.elements[1].value));

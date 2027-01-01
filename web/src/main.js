@@ -13,7 +13,7 @@ import { social } from './social.js';
 const DEMO = !!window.DuskgreenDemo; setLang(firstLang());
 const low = s => lang.id === 'de' ? s : s.toLowerCase(), seed = i => low(T(SEEDS[i][0])); // German keeps its capitals
 const newsText = n => n.w + ' ' + said(n.m, n.f, n.a);
-const ACTS = ['built at ', 'removed things at ', 'changed things at ', 'wrote in the guestbook of ', 'started the club ', 'closed the club '];
+const ACTS = ['built at ', 'removed things at ', 'changed things at ', 'wrote in the guestbook of ', 'started the club ', 'closed the club ', 'rebuilt '];
 const actText = k => { const a = ACTS.find(a => k.startsWith(a)); return a ? T(a + '%s', k.slice(a.length)) : T(k); };
 const W = new World($('#view')), voice = snd.voice;
 const S = { people: new Map(), echoes: [], friends: { f: [], asks: [], blocked: [] }, events: [], board: {}, runs: { today: [] }, news: [], blooms: Array(8).fill(0), music: null, home: 0, role: '', town: {}, thirsty: [], in: false, staff: {} };
@@ -160,12 +160,13 @@ const on = {
   pay(m) { ask(T`${m.by} at ${m.home} asks for ${plural(m.n, 'candle')} for ${m.what || T('something')}. You have ${S.coins}.`, T('Pay'), () => net.send({ t: 'comp', a: 'pay', id: m.id, r: m.r, v: m.tok, on: true }), () => net.send({ t: 'comp', a: 'pay', id: m.id, r: m.r, v: m.tok, on: false })); },
   prog(m) { if (panel === 'prog' && panelArg === m.id + '.' + m.r) progCame(m); },
   progerr(m) { if (panel === 'prog' && panelArg === m.id + '.' + m.r) net.send({ t: 'comp', a: 'get', id: m.id, r: m.r }); else toast(T`${m.n} has stopped. ${m.m}`); },
+  styles(m) { houseShots ??= shoot(m.l.map(l => l.filter(p => Math.abs(p[2]) < 13 && p[4] < 9)), 168); houseAsked?.(); },
   export(m) { exported?.(m); exported = null; },
   hist(m) { S.hist = m; refresh('hist'); }, log(m) { S.log = m; refresh('log'); }, towns(m) { S.towns = m.l; refresh('towns'); },
   cap(m) { line('cap', m.n, m.m); const p = m.id === S.id ? me : S.people.get(m.id); if (p?.av) { p.bub?.drop(); p.bub = bubble('“' + m.m + '”'); p.bubT = performance.now() + 4000 + m.m.length * 60; W.scene.add(p.bub); } },
   staff(m) { S.staff = m; S.role = m.role; dock(); refresh('you'); },
 };
-const X = { S, W, me, cam, net, DEMO, now: () => now(), others: () => others(), goto_: m => goto_(m), open: (...a) => open(...a), closeSheet: () => closeSheet(), refresh: id => refresh(id), form: (...a) => form(...a), stroke: (...a) => stroke(...a), link: id => link(id), line: (...a) => line(...a), dock: () => dock(), chatTo: () => chatTo(), startBuild: () => startBuild(), openEvents: c => openEvents(c), openHist: id => { S.hist = null; openHist(id); }, openPerson: H => openPerson(H), B: (...a) => B(...a), item: (...a) => item(...a), get sheet() { return sheet; }, get panel() { return panel; }, get panelArg() { return panelArg; }, get building() { return !!build_; } };
+const X = { S, W, me, cam, net, DEMO, now: () => now(), others: () => others(), goto_: m => goto_(m), open: (...a) => open(...a), closeSheet: () => closeSheet(), refresh: id => refresh(id), form: (...a) => form(...a), stroke: (...a) => stroke(...a), link: id => link(id), line: (...a) => line(...a), dock: () => dock(), chatTo: () => chatTo(), startBuild: () => startBuild(), housePicker: f => housePicker(f), openRebuild: id => openRebuild(id), openEvents: c => openEvents(c), openHist: id => { S.hist = null; openHist(id); }, openPerson: H => openPerson(H), B: (...a) => B(...a), item: (...a) => item(...a), get sheet() { return sheet; }, get panel() { return panel; }, get panelArg() { return panelArg; }, get building() { return !!build_; } };
 const soc = social(X); Object.assign(on, soc.on);
 const clubHome = hm => !!hm?.club && soc.inClub(hm.club), canBuild = (hm, d) => hm.id === S.home || clubHome(hm) || !!d?.b.some(b => b.h === S.h);
 function endRun() { run = null; W.lightLantern(-1); if (ghostRun) { ghostRun.av.dispose(); ghostRun.av.g.removeFromParent(); ghostRun = null; } }
@@ -368,17 +369,28 @@ function openPerson(H) {
 }
 function reportBox(H, n) { const i = h('textarea', { rows: 3, maxLength: 300, id: 'why' }); open('report', T`Report ${n}`, [h('label', { htmlFor: 'why' }, T('What happened?')), i, h('p', { class: 'dim' }, T('The host also gets the last few messages said near you.')), B(T('Send report'), () => { net.send({ t: 'report', h: H, m: i.value }); closeSheet(); })]); }
 
+const HOUSES = [['Cottage', 'Fireplace, sofa, red roof'], ['Workshop', 'Desk with a computer, books, green roof'], ['Studio', 'Your own music box, a table for friends'], ['Log cabin', 'A porch, a fire and tall pines'], ['Castle', 'Turrets, flags and a roof to walk on'], ['Windmill', 'Three floors and big sails'], ['Café', 'Counter, awnings and tables outside'], ['Greenhouse', 'Glass all round, nine planters and a pond'], ['Observatory', 'A dome, and a telescope on the roof'], ['Library', 'Two floors of books'], ['Glass villa', 'A terrace upstairs, a pond below'], ['Treehouse', 'Up the stairs, among the branches']];
+// Every building with its picture. The town sends the pieces once; the drawing is done here.
+let houseShots = null, houseAsked = null;
+function housePicker(pick) {
+  const box = h('div', { class: 'houses' }, ...HOUSES.map(([a, b], i) => h('button', { onclick: () => pick(i) }, h('img', { alt: '', src: houseShots?.[i] }), h('b', {}, T(a)), h('small', {}, T(b)))));
+  if (!houseShots) { houseAsked = () => box.querySelectorAll('img').forEach((e, i) => e.src = houseShots[i]); net.send({ t: 'styles' }); }
+  return box;
+}
+function openRebuild(id) {
+  open('rebuild', T('Another building'), [h('p', {}, T('This replaces the whole home, inside and garden too. Save a copy first if you want to keep what is there.')), id === S.home && !DEMO ? h('p', {}, B(T('Save a copy'), () => getExport('file', m => save('my-duskgreen-home.json', homeFile(m), 'application/json')), 'quiet')) : null,
+    housePicker(i => ask(T`Replace everything here with this one: ${T(HOUSES[i][0])}?`, T('Replace'), () => { net.send({ t: 'home', a: 'style', id, v: i }); closeSheet(); }))], { wide: true });
+}
 function openHome() {
   if (!S.home) {
-    const s = [[T('Cottage'), T('Fireplace, sofa, red roof')], [T('Workshop'), T('Desk with a computer, books, green roof')], [T('Studio'), T('Your own music box, a table for friends')]];
-    return open('home', T('Take a home'), [h('p', {}, T('Pick one to start from. You can change every wall later. Homes are free, one each, and nobody can sell you a better spot.')), h('ul', {}, ...s.map(([a, b], i) => item(a, b, B(T('This one'), () => net.send({ t: 'claim', v: i })))))]);
+    return open('home', T('Take a home'), [h('p', {}, T('Pick one to start from. You can change every wall later. Homes are free, one each, and nobody can sell you a better spot.')), housePicker(i => net.send({ t: 'claim', v: i }))], { wide: true });
   }
   const hm = W.homes.get(S.home), d = W.data.get(S.home); if (!hm) return;
   const at = W.homeAt(me.x, me.z)?.id === S.home, nm = h('input', { value: hm.n, maxLength: 40, id: 'hname', onchange: e => net.send({ t: 'home', a: 'name', n: e.target.value }) });
   open('home', hm.n, [h('div', { class: 'row' }, at ? B(T('Build'), startBuild) : B(T('Go home'), () => goto_({ k: 'home', id: S.home })), DEMO ? null : B(T('Copy link to it'), () => copy(link(S.home)), 'quiet')),
     h('label', { htmlFor: 'hname' }, T('Name on the gate')), nm, h('label', {}, T('Who can come in')), h('div', { class: 'seg' }, ...[T('Everyone'), T('Friends'), T('Only me')].map((n, i) => B(n, () => net.send({ t: 'home', a: 'access', v: i }), hm.a === i ? 'on' : ''))),
     h('h3', {}, T('Guestbook')), book(d, S.home, true),
-    comps(d, S.home), h('p', {}, B(T('Recent changes'), () => { S.hist = null; openHist(S.home); }, 'quiet')),
+    comps(d, S.home), h('p', {}, B(T('Another building'), () => openRebuild(S.home), 'quiet'), ' ', B(T('Recent changes'), () => { S.hist = null; openHist(S.home); }, 'quiet')),
     d?.b.length ? [h('h3', {}, T('Building with you')), h('ul', {}, ...d.b.map(b => item(b.n, null, B(T('Stop'), () => net.send({ t: 'home', a: 'builder', h: b.h, on: false }), 'quiet'))))] : null,
     h('h3', {}, T('Your home as a file')), h('p', { class: 'dim' }, T('It belongs to you. Keep a copy, or bring it to another town.')),
     h('div', { class: 'row' }, DEMO ? B(T('Copy it'), () => getExport('copy', m => copy(homeFile(m), T('Your home is on the clipboard.')))) : B(T('Save a copy'), () => getExport('file', m => save('my-duskgreen-home.json', homeFile(m), 'application/json'))), B(T('Load one'), loadHome, 'quiet')), DEMO ? null : [h('p', { class: 'dim' }, T('Or as a 3D model that Blender, Godot and most other tools open.')), B(T('Save as GLB'), async () => save('duskgreen-home.glb', await glb(W.data.get(S.home).p), 'model/gltf-binary'), 'quiet')]]);
@@ -485,8 +497,8 @@ function townList() {
 // ---- building ----
 let thumbs = null;
 const makeThumbs = () => thumbs ??= shoot(KINDS.map((_, i) => [[0, i, 0, 0, 0, 0, 5]]));
-function shoot(list) {
-  const c = document.createElement('canvas'); c.width = c.height = 92; const r = new THREE.WebGLRenderer({ canvas: c, alpha: true, antialias: true, preserveDrawingBuffer: true }), s = new THREE.Scene(), cm = new THREE.PerspectiveCamera(30, 1, .1, 50); s.add(new THREE.HemisphereLight('#fff', '#8a90b0', 2.6)); const d = new THREE.DirectionalLight('#fff', 2); d.position.set(3, 5, 4); s.add(d); const mt = new THREE.MeshLambertMaterial({ vertexColors: true }), lm = new THREE.MeshBasicMaterial({ color: '#ffd27a' });
+function shoot(list, size = 92) {
+  const c = document.createElement('canvas'); c.width = c.height = size; const r = new THREE.WebGLRenderer({ canvas: c, alpha: true, antialias: true, preserveDrawingBuffer: true }), s = new THREE.Scene(), cm = new THREE.PerspectiveCamera(30, 1, .1, 50); s.add(new THREE.HemisphereLight('#fff', '#8a90b0', 2.6)); const d = new THREE.DirectionalLight('#fff', 2); d.position.set(3, 5, 4); s.add(d); const mt = new THREE.MeshLambertMaterial({ vertexColors: true }), lm = new THREE.MeshBasicMaterial({ color: '#ffd27a' });
   const out = list.map(ps => { const g = groupOf(ps, mt, lm); s.add(g); const bx = new THREE.Box3().setFromObject(g), q = bx.getCenter(new THREE.Vector3()), z = bx.getSize(new THREE.Vector3()).length() * 1.75 + .3; cm.position.set(q.x + z * .5, q.y + z * .42, q.z + z * .76); cm.lookAt(q); r.render(s, cm); const u = c.toDataURL(); g.traverse(o => o.geometry?.dispose()); g.removeFromParent(); return u; });
   r.dispose(); r.forceContextLoss(); return out;
 }

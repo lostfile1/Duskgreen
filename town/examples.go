@@ -6,7 +6,7 @@ func (t *Town) AddExamples() {
 	if len(t.Homes) > 1 {
 		return
 	}
-	for i, n := range []string{"Example cottage", "Example workshop", "Example studio", "Example garden", "Example tower"} {
+	for i, n := range []string{"Example cottage", "Example workshop", "Example studio", "Example garden", "Example tower", "Example castle", "Example windmill", "Example treehouse"} {
 		h := &Home{ID: t.St.NextHome, Owner: "example", Lot: -1, Name: n, Seen: t.Now().Unix(), Plants: map[int]*Plant{}, Music: firstTune()}
 		t.St.NextHome++
 		add := func(kind, x, y, z, rot, col int) {
@@ -58,7 +58,7 @@ func (t *Town) AddExamples() {
 				add(kSlab, 1, 0, z, 0, 2)
 			}
 		default:
-			h.Pieces = starter(i)
+			h.Pieces = building([]int{0, 1, 2, 0, 0, 4, 5, 11}[i])
 		}
 		h.Next = len(h.Pieces)
 		t.Homes[h.ID] = h

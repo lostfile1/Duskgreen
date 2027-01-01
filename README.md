@@ -137,11 +137,12 @@ machines, quizzes, games. See [Programming the computers](docs/PROGRAMMING.md).
 | What went wrong elsewhere | What this does |
 |---|---|
 | Empty worlds (Horizon Worlds, Decentraland) | One green where everyone arrives, never split into copies. Things people leave behind still work when they are gone: notes, drawings, plants, guestbooks, ghost races, labelled echoes of real visitors. Plans with a bell, so people come at the same time. Photos carry a link that brings friends to the very spot |
+| Everyone starts with an empty lot | A finished home from the first minute, from twelve kinds: cottage, castle, windmill, treehouse and more |
 | Nothing to do | **Now** always lists real things to do at this moment, with a button that takes you there. Tag, hide and seek, and draw and guess start in one tap |
 | No reason to come back | Clubs: a few people with a house they build together, a chat that waits for you, and their own plans |
 | Hours of learning, downloads, headsets (Second Life, Horizon) | A link, a name, and you are in. Works on phones. VR is optional |
 | Ghost streets of abandoned buildings (Second Life) | Homes unvisited for 30 days are packed away whole and come back when their owner does |
-| Lag from unlimited user content (VRChat, Second Life) | Everything is made from 45 shared shapes. 500 pieces a home; drawing resolution drops before frame rate does |
+| Lag from unlimited user content (VRChat, Second Life) | Everything is made from 63 shared shapes. 500 pieces a home; drawing resolution drops before frame rate does |
 | Harassment (VRChat, Horizon) | Blocks are mutual, instant and enforced by the server. Voice is off until you turn it on. Nobody can stand in your face. Private messages are for friends. Homes can be locked. Reports carry the last lines said |
 | Nothing for makers to do beyond decorating | Computers anyone can program, and objects people make, sell and carry between towns |
 | Land and coin speculation (Decentraland) | Land is free, one home each. Candles are earned by taking part and can never be bought or cashed out |

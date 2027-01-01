@@ -5,3 +5,4 @@ duskgreen-data
 /release
 *.test
 release/
+/buildings.json

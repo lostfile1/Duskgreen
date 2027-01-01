@@ -339,7 +339,7 @@ func (t *Town) club(c *Client, m *in) {
 		if !keeper || t.Homes[cl.House] != nil {
 			return
 		}
-		h := t.newHome(max(0, min(m.V, 2)), clean(cl.Name+" house", 40))
+		h := t.newHome(max(0, min(m.V, Styles-1)), clean(cl.Name+" house", 40))
 		h.Owner, h.Club = "club", cl.ID
 		if len(t.Homes) > MaxHomes || !t.place(h) {
 			t.toast(c, "Every lot is taken. The host can wake one up by asking around.")
