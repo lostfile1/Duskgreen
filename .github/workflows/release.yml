@@ -1,7 +1,14 @@
-# Push a tag such as v0.4.0 and the downloads appear on the Releases page,
-# but only if every test passes first.
+# Posts the downloads on the Releases page, but only if every test passes.
+# Either press "Run workflow" on the Actions page, or push a tag like v0.4.0.
+# Each version needs its notes in docs/releases first.
 name: Release
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release
+        default: 0.4.0
+        required: true
   push:
     tags: ['v*']
 permissions:
@@ -14,17 +21,24 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      WANTED: ${{ inputs.version || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: false
-      - run: ./build.sh "$GITHUB_REF_NAME" release
+      - name: Check the version
+        run: |
+          V=${WANTED#v}
+          [[ $V =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "A version looks like 0.4.0"; exit 1; }
+          [ -f "docs/releases/$V.md" ] || { echo "Write docs/releases/$V.md first"; exit 1; }
+          echo "V=$V" >> "$GITHUB_ENV"
+      - run: ./build.sh "$V" release
       - name: The Linux download starts
         run: |
           tar xzf release/duskgreen-linux-amd64.tar.gz -C /tmp
-          /tmp/duskgreen-linux-amd64/duskgreen -version | grep -F "${GITHUB_REF_NAME#v}"
-      - run: gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "Duskgreen ${GITHUB_REF_NAME#v}" --notes-file "docs/releases/${GITHUB_REF_NAME#v}.md"
-        env:
-          GH_TOKEN: ${{ github.token }}
+          /tmp/duskgreen-linux-amd64/duskgreen -version | grep -F "$V"
+      - run: gh release create "v$V" release/* --target "$GITHUB_SHA" --title "Duskgreen $V" --notes-file "docs/releases/$V.md"
