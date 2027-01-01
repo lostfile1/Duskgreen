@@ -20,6 +20,9 @@ AI assistance.
 
 ## Run a town
 
+Get it from the [Releases page](https://github.com/lostfile1/Duskgreen/releases/latest),
+unpack it, and in its folder run
+
     ./duskgreen
 
 Open http://localhost:8420. The terminal prints a host code; go in, open
@@ -33,6 +36,7 @@ in `duskgreen-data`. Stop it with Ctrl+C.
 | `-name "Hollow Pines"` | Name of the town |
 | `-domain town.example.org` | Only accept sign-ins for this address. Set it on any public town |
 | `-cert` / `-key` | Serve HTTPS directly; the files are re-read hourly |
+| `-captions address` | Speech program for live captions, see below |
 | `-proxy` | Trust the address headers of a proxy in front |
 | `-max 500`, `-per-ip 12` | Limits on people |
 
@@ -57,6 +61,31 @@ By hand, with Caddy:
     }
 
     ./duskgreen -addr 127.0.0.1:8420 -proxy -domain town.example.org
+
+### Captions for voice
+
+People who cannot hear, or cannot listen right now, can read what is said near
+them. A speech program on your own computer writes it down; nothing is sent
+anywhere else and nothing is kept. With
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp) built and a model
+downloaded:
+
+    whisper-server -m models/ggml-base.bin --port 8080
+    ./duskgreen -captions http://127.0.0.1:8080/inference
+
+Each person turns captions on under **You**, and anyone who turns their voice on
+is told the town writes captions. Any program that takes a WAV file the same way
+and answers `{"text": "..."}` will do. One phrase is handled at a time, so a
+busy town needs a small model or a fast computer.
+
+### Languages
+
+English, Spanish, French, German and Portuguese, chosen from the browser and
+changeable at the door or under **You**. All but English were translated by AI
+and could use a native speaker's eye. To add one, copy a file in
+`web/src/lang`, translate it and list it in `web/src/i18n.js`;
+`node test/strings.mjs` says what is missing. What people write themselves is
+not translated.
 
 ### House rules
 
@@ -107,8 +136,9 @@ machines, quizzes, games. See [Programming the computers](docs/PROGRAMMING.md).
 
 | What went wrong elsewhere | What this does |
 |---|---|
-| Empty worlds (Horizon Worlds, Decentraland) | One green where everyone arrives, never split into copies. Things people leave behind still work when they are gone: notes, drawings, plants, guestbooks, ghost races, labelled echoes of real visitors. Plans with a bell, so people come at the same time |
-| Nothing to do | **Now** always lists real things to do at this moment, with a button that takes you there |
+| Empty worlds (Horizon Worlds, Decentraland) | One green where everyone arrives, never split into copies. Things people leave behind still work when they are gone: notes, drawings, plants, guestbooks, ghost races, labelled echoes of real visitors. Plans with a bell, so people come at the same time. Photos carry a link that brings friends to the very spot |
+| Nothing to do | **Now** always lists real things to do at this moment, with a button that takes you there. Tag, hide and seek, and draw and guess start in one tap |
+| No reason to come back | Clubs: a few people with a house they build together, a chat that waits for you, and their own plans |
 | Hours of learning, downloads, headsets (Second Life, Horizon) | A link, a name, and you are in. Works on phones. VR is optional |
 | Ghost streets of abandoned buildings (Second Life) | Homes unvisited for 30 days are packed away whole and come back when their owner does |
 | Lag from unlimited user content (VRChat, Second Life) | Everything is made from 45 shared shapes. 500 pieces a home; drawing resolution drops before frame rate does |
@@ -153,6 +183,7 @@ Go 1.24 or newer, and Node for the client.
 
     cd web && npm install && node build.mjs && cd .. && go build -o duskgreen .
     go test ./...
+    ./build.sh 0.4.0                       # downloads for every system, in release/
     go run ./cmd/crowd -n 200 -for 1m      # fill a test town (start it with -proxy)
 
 `town/` is the whole world and knows nothing of networks; `ws/` is the

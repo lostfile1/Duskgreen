@@ -1,6 +1,7 @@
 // Drawing the town: evening sky, the green, streets, and every home as
 // instances of the shared pieces, so a whole street is a few dozen draws.
 import * as THREE from 'three';
+import { T, plural } from './i18n.js';
 import { KINDS, PAL, PLANTER, COMPUTER, build, boxes, changed } from './pieces.js';
 
 export const WALLPAL = ['#d9d0e6', '#17191f', '#5b6270', '#ffffff', '#d8495a', '#ef8b3a', '#f0c75e', '#5f8f52', '#8fc7b5', '#2f8f9d', '#1f4fa3', '#6fa3c8', '#7a5fb0', '#e77fa8', '#8a5a3c', '#e8b48e'];
@@ -49,7 +50,7 @@ export function label(lines, { size = 34, bg = '#17408b', fg = '#fff', plate = t
   return s;
 }
 
-const wrap = (s, n) => { const out = []; let l = ''; for (const w of s.split(' ')) for (const part of w.match(new RegExp(`.{1,${n}}`, 'gu')) || ['']) { if (l && (l + ' ' + part).length > n) { out.push(l); l = part; } else l = l ? l + ' ' + part : part; } if (l) out.push(l); return out.length > 5 ? [...out.slice(0, 5), 'and more in chat'] : out; };
+const wrap = (s, n) => { const out = []; let l = ''; for (const w of s.split(' ')) for (const part of w.match(new RegExp(`.{1,${n}}`, 'gu')) || ['']) { if (l && (l + ' ' + part).length > n) { out.push(l); l = part; } else l = l ? l + ' ' + part : part; } if (l) out.push(l); return out.length > 5 ? [...out.slice(0, 5), T('and more in chat')] : out; };
 export const bubble = s => label(wrap(s, 26), { size: 30, bg: '#fdfdf8', fg: '#1b2350' });
 
 export class World {
@@ -157,14 +158,14 @@ void main(){ float y = p.y, w = max(0., dot(normalize(p.xz), normalize(vec2(-60.
       const a = 2.356 + (i - (list.length - 1) / 2) * .33, x = -17 + Math.cos(a) * 9.5, z = 21 + Math.sin(a) * 9.5, o = new THREE.Group(); o.position.set(x, 0, z); o.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a));
       o.add(new THREE.Mesh(build([['b', -1.15, 1.6, 0, .4, 3.2, .5, '#a8a39b'], ['b', 1.15, 1.6, 0, .4, 3.2, .5, '#a8a39b'], ['b', 0, 3.3, 0, 3, .4, .62, '#7a5fb0'], ['b', 0, 3.6, 0, 2, .3, .5, '#7a5fb0'], ['b', 0, .05, 0, 2.6, .1, 1.4, '#a8a39b']]), this.mat));
       const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 3.1), new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { t: this.gt ??= { value: 0 }, on: { value: g?.up ? 1 : 0 } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }', fragmentShader: 'varying vec2 u; uniform float t, on; void main(){ float w = .5 + .5 * sin(u.y * 9. - t * 1.6 + sin(u.x * 7. + t) * 1.4); vec3 c = mix(vec3(.42,.3,.75), vec3(1.,.78,.45), w * u.y); gl_FragColor = vec4(mix(vec3(.2,.17,.3), c, on), mix(.55, .8, on)); }' })); pane.position.y = 1.6; o.add(pane);
-      const s = label(g ? [g.n, g.up ? (g.here === 1 ? '1 person there' : `${g.here} people there`) : 'not answering'] : ['No road here yet'], { size: 30 }); s.position.set(0, 4.5, 0); o.add(s); this.gateGroup.add(o); return { g, x, z };
+      const s = label(g ? [g.n, g.up ? plural(g.here, 'person there', 'people there') : T('Not answering')] : [T('No road here yet')], { size: 30 }); s.position.set(0, 4.5, 0); o.add(s); this.gateGroup.add(o); return { g, x, z };
     });
   }
   lightLantern(i) { this.lanterns.forEach((l, k) => l.lamp.material.color.set(i < 0 ? (k ? '#c98a8a' : '#ffd58a') : k === i ? '#fff3a8' : '#7a5a80')); this.lanterns.forEach((l, k) => l.lamp.scale.setScalar(1)); }
   board(text, n = 0) {
     const c = this.boardCv, x = c.getContext('2d'); x.fillStyle = '#fdf6e6'; x.fillRect(0, 0, 512, 256); x.fillStyle = '#1b2350'; x.textBaseline = 'top'; x.font = '700 44px Overpass, sans-serif';
     let l = '', y = 24; for (const w of text.split(' ')) { if (x.measureText(l + w).width > 460) { x.fillText(l, 26, y); y += 48; l = ''; } l += w + ' '; } x.fillText(l, 26, y);
-    x.font = '400 28px Overpass, sans-serif'; x.fillStyle = '#94404a'; x.fillText(text ? (n === 1 ? '1 answer today' : `${n} answers today`) : '', 26, 212); this.boardTex.needsUpdate = true;
+    x.font = '400 28px Overpass, sans-serif'; x.fillStyle = '#94404a'; x.fillText(text ? plural(n, 'answer today', 'answers today') : '', 26, 212); this.boardTex.needsUpdate = true;
   }
   pool(max) {
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,190,96,.62)'); g.addColorStop(.45, 'rgba(255,170,80,.24)'); g.addColorStop(1, 'rgba(255,160,70,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);

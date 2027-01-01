@@ -1,7 +1,9 @@
 name: Tests
 on:
   push:
+    branches: ['**']
   pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -46,13 +48,16 @@ jobs:
           node-version: 22
       - name: The built client matches its source
         working-directory: web
-        run: npm ci && node build.mjs && git diff --exit-code dist
+        run: npm ci && node test/strings.mjs && node build.mjs && git diff --exit-code dist
       - run: go build -o duskgreen . && GOOS=js GOARCH=wasm go build -o /dev/null ./cmd/demo
       - name: Two towns, three browsers
         working-directory: web
         run: npm i --no-save playwright@1.63.0 && CHROME=$(which google-chrome) node test/browser.mjs ../duskgreen
+      - name: Games, clubs, photos, languages and captions
+        working-directory: web
+        run: CHROME=$(which google-chrome) node test/together.mjs ../duskgreen
   installer:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck -e SC1003 install.sh
+      - run: shellcheck -e SC1003 install.sh build.sh

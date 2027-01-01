@@ -8,7 +8,7 @@ export const CLOTH = ['#d8495a', '#ef8b3a', '#f0c75e', '#5f8f52', '#2f8f9d', '#1
 export const LOOK = [
   { n: 'Skin', of: SKIN }, { n: 'Hair', of: ['None', 'Short', 'Bob', 'Long', 'Bun', 'Curly', 'Spiky', 'Ponytail'] }, { n: 'Hair colour', of: HAIRC },
   { n: 'Ears', of: ['Plain', 'Cat', 'Fox', 'Bunny', 'Bear', 'Horns'] }, { n: 'Top', of: ['Shirt', 'Hoodie', 'Dress', 'Overalls', 'Coat'] }, { n: 'Top colour', of: CLOTH }, { n: 'Trousers', of: CLOTH },
-  { n: 'Face', of: ['Calm', 'Happy', 'Sleepy', 'Wide-eyed', 'Glasses', 'Robot'] }, { n: 'Height', of: ['Small', 'Short', 'Middle', 'Tall'] }, { n: 'Extra', of: ['Nothing', 'Scarf', 'Backpack', 'Tail', 'Wings', 'Cap', 'Halo'] }];
+  { n: 'Face', of: ['Calm', 'Happy', 'Sleepy', 'Wide-eyed', 'Glasses', 'Robot'] }, { n: 'Height', of: ['Small', 'Short|height', 'Middle', 'Tall'] }, { n: 'Extra', of: ['Nothing', 'Scarf', 'Backpack', 'Tail', 'Wings', 'Cap', 'Halo'] }];
 export const randomLook = () => { const l = LOOK.map(k => Math.floor(Math.random() * k.of.length)); if (l[0] > 5 && Math.random() < .7) l[0] %= 6; if (!l[1]) l[1] = 1; return l; };
 
 function parts(l) {

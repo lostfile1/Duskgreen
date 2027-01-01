@@ -4,3 +4,4 @@ duskgreen-data
 /duskgreen
 /release
 *.test
+release/

@@ -30,7 +30,7 @@ export function passTo(url, friends, blocks) {
 export async function glb(pieces) {
   const by = [];
   const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), lamp = new THREE.MeshStandardMaterial({ color: '#ffd58a', emissive: '#ffb84d', emissiveIntensity: 1 });
-  for (const p of pieces) { const k = KINDS[p[1]]; for (const light of [false, true]) { const q = build(k.p.map(x => x[7] === 't' ? x.with(7, PAL[p[6]]) : x), light); if (!q) continue; q.deleteAttribute('aTint'); const m = new THREE.Mesh(q, light ? lamp : mat); m.name = k.n; m.position.set(p[2] / 2, p[3] / 4, p[4] / 2); m.rotation.y = p[5] * Math.PI / 2; g.add(m); by.push(q); } }
+  for (const p of pieces) { const k = KINDS[p[1]]; for (const light of [false, true]) { const q = build(k.p.map(x => x[7] === 't' ? x.with(7, PAL[p[6]]) : x), light); if (!q) continue; q.deleteAttribute('aTint'); const m = new THREE.Mesh(q, light ? lamp : mat); m.name = k.n.split('|')[0]; m.position.set(p[2] / 2, p[3] / 4, p[4] / 2); m.rotation.y = p[5] * Math.PI / 2; g.add(m); by.push(q); } }
   const out = await new GLTFExporter().parseAsync(g, { binary: true }); by.forEach(q => q.dispose()); return out;
 }
 export async function glbAvatar(av) { const g = av.g.clone(); g.rotation.set(0, 0, 0); g.position.set(0, 0, 0); const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), names = ['body', 'head', 'arm_left', 'arm_right', 'leg_left', 'leg_right']; g.children.forEach((c, i) => { c.name = names[i]; c.geometry = c.geometry.clone(); c.geometry.deleteAttribute('aTint'); c.material = mat; }); return new GLTFExporter().parseAsync(g, { binary: true }); }

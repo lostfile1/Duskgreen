@@ -1,0 +1,30 @@
+# Push a tag such as v0.4.0 and the downloads appear on the Releases page,
+# but only if every test passes first.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  tests:
+    uses: ./.github/workflows/test.yml
+  release:
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: ./build.sh "$GITHUB_REF_NAME" release
+      - name: The Linux download starts
+        run: |
+          tar xzf release/duskgreen-linux-amd64.tar.gz -C /tmp
+          /tmp/duskgreen-linux-amd64/duskgreen -version | grep -F "${GITHUB_REF_NAME#v}"
+      - run: gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "Duskgreen ${GITHUB_REF_NAME#v}" --notes-file "docs/releases/${GITHUB_REF_NAME#v}.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
