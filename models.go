@@ -69,8 +69,8 @@ func checkModel(b []byte) string {
 	}
 	for _, e := range g.ExtensionsRequired {
 		switch e {
-		case "KHR_draco_mesh_compression", "EXT_meshopt_compression", "KHR_texture_basisu":
-			return "That model is compressed in a way this town cannot open. Save it without Draco, Meshopt or Basis compression."
+		case "KHR_texture_basisu":
+			return "That model’s pictures are compressed in a way this town cannot open. Save it without Basis (KTX2) textures."
 		}
 	}
 	tris := 0

@@ -20,6 +20,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/smtp"
 	"net/url"
 	"os"
 	"os/signal"
@@ -79,6 +80,10 @@ func main() {
 	capts := flag.String("captions", "", "speech program for live captions, such as whisper.cpp's server at http://127.0.0.1:8080/inference")
 	modelMB := flag.Int("model-mb", 16, "biggest model a person may bring, in megabytes; 0 turns own models off")
 	modelSpace := flag.Int("model-space-mb", 2048, "room for everybody's models together, in megabytes")
+	hook := flag.String("alert-webhook", "", "address to tell when a report is waiting and no host or helper is in town (Discord, Slack and similar webhooks)")
+	mailTo := flag.String("alert-mail-to", "", "email address to tell when a report is waiting; needs -smtp")
+	mailFrom := flag.String("alert-mail-from", "", "address the alert emails come from; the same as -alert-mail-to if empty")
+	smtpAt := flag.String("smtp", "", "mail server for alert emails, as host:port; its name and password are read from DUSKGREEN_SMTP_USER and DUSKGREEN_SMTP_PASS")
 	ver := flag.Bool("version", false, "print the version")
 	flag.Parse()
 	if *ver {
@@ -100,6 +105,12 @@ func main() {
 	}
 	if *name != "" {
 		t.St.Name = *name
+	}
+	if al := (&alerts{hook: *hook, smtp: *smtpAt, user: os.Getenv("DUSKGREEN_SMTP_USER"), pass: os.Getenv("DUSKGREEN_SMTP_PASS"), from: *mailFrom, to: *mailTo, every: 2 * time.Minute, send: smtp.SendMail, client: &http.Client{Timeout: 15 * time.Second}}); al.on() {
+		if al.from == "" {
+			al.from = al.to
+		}
+		t.Alert = al.tell
 	}
 	s := &server{t: t, proxy: *proxy, domain: *domain, perIP: *perIP, max: *max, ips: map[string]int{}, ask: make(chan string, 64), told: map[string]time.Time{}, listLAN: *listLan}
 	t.Meet = func(u string) bool {
@@ -270,7 +281,7 @@ func (s *server) file(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Permissions-Policy", "camera=(), geolocation=(), microphone=(self)")
-	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ws: wss: blob: data:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
+	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ws: wss: blob: data:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
 	h.Set("Cache-Control", "no-cache")
 	if p == "index.html" || p == "app.webmanifest" { // the town's own name in the title, link previews and home screen
 		name := html.EscapeString(s.name.Load().(string))

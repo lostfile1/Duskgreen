@@ -1,9 +1,9 @@
 // People's own models, and homes claimed as an empty lot. Run from web/ after building:
 //   CHROME=/usr/bin/google-chrome node test/models.mjs ../duskgreen
-import { chromium } from 'playwright'; import { spawn } from 'node:child_process'; import { mkdtempSync, writeFileSync, readdirSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join, resolve } from 'node:path'; import { glb, vrm } from './tiny.mjs';
+import { chromium } from 'playwright'; import { spawn } from 'node:child_process'; import { mkdtempSync, writeFileSync, readdirSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join, resolve } from 'node:path'; import { glb, vrm, vrm0 } from './tiny.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms)), U = 'http://localhost:8432/'; let failed = 0; const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', n); if (!v) failed++; };
 const dir = mkdtempSync(join(tmpdir(), 'town-')), f = (n, b) => { const p = join(dir, n); writeFileSync(p, b); return p; };
-const files = { vrm: f('stick.vrm', vrm()), only: f('only.vrm', vrm({ name: 'Private', avatarPermission: 'onlyAuthor' })), glb: f('pyramid.glb', glb()), junk: f('junk.glb', 'this is not a model'), far: f('far.glb', glb({ images: [{ uri: 'https://example.com/a.png' }] })) };
+const files = { vrm: f('stick.vrm', vrm()), only: f('only.vrm', vrm({ name: 'Private', avatarPermission: 'onlyAuthor' })), glb: f('pyramid.glb', glb()), old: f('old.vrm', vrm0()), draco: resolve('test/draco.glb'), meshopt: resolve('test/meshopt.glb'), junk: f('junk.glb', 'this is not a model'), far: f('far.glb', glb({ images: [{ uri: 'https://example.com/a.png' }] })) };
 const town = spawn(resolve(process.argv[2] || '../duskgreen'), ['-addr', ':8432', '-data', join(dir, 'data')]); let said = ''; await new Promise((y, n) => { town.stdout.on('data', d => { said += d; if (/code:\s+\w+/.test(said)) y(); }); town.on('exit', () => n(new Error('the town did not start'))); });
 const b = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = async () => { const c = await b.newContext({ viewport: { width: 1000, height: 700 }, locale: 'en-US' }), p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.stack || e.message)); return p; };
@@ -15,11 +15,17 @@ try {
   const seen = (P, name) => until(P, n => [...duskgreen.S.people.values()].some(p => p.n === n && p.av?.skin), name), unseen = (P, name) => until(P, n => [...duskgreen.S.people.values()].some(p => p.n === n && p.av && !p.av.skin), name);
   const p = await page(), q = await page(); await enter(p, 'Ada'); await enter(q, 'Ben'); await send(p, { t: 'host', a: 'claim', m: said.match(/code:\s+(\w+)/)[1] }); await sleep(400);
 
+  // the first minute
+  ok('a newcomer is shown the first step', await S(q, () => !document.querySelector('#guide').hidden && /Walk/.test(document.querySelector('#guide').textContent)));
+  const step = async (P, fn, re) => { await S(P, fn); return until(P, re => new RegExp(re).test(document.querySelector('#guide').textContent), re, 5000); };
+  ok('walking moves it on', await step(q, () => { duskgreen.me.x += 6; }, 'look around')); ok('then looking', await step(q, () => { duskgreen.cam.yaw += 1; }, 'wave')); ok('then waving', await step(q, () => duskgreen.net.send({ t: 'emote', v: 0 }), 'say hello')); ok('then saying hello', await step(q, () => duskgreen.net.send({ t: 'say', k: 'near', m: 'hello' }), 'free home'));
+  await p.click('#guide >> text="Skip"'); ok('the tour can be skipped', await S(p, () => document.querySelector('#guide').hidden && duskgreen.S.coins === 20));
   // an empty lot
   await send(q, { t: 'claim', v: -1 }); ok('a home can be claimed as an empty lot', await until(q, () => duskgreen.S.home && duskgreen.W.data.get(duskgreen.S.home)?.p.length === 0));
   const lot = await S(q, () => duskgreen.S.home); await send(q, { t: 'piece', id: lot, a: 'add', p: [0, 16, 2, 0, 2, 0, 3] }); ok('and built on from nothing', await until(q, () => duskgreen.W.data.get(duskgreen.S.home)?.p.length === 1));
   await S(p, () => duskgreen.open_home()); await sleep(500); ok('the picker offers the empty lot', await p.locator('.houses button:has-text("Empty lot")').count() === 1); await shut(p);
 
+  ok('taking a home ends the tour, with five candles', await until(q, () => document.querySelector('#guide').hidden && duskgreen.S.coins === 25));
   await send(q, { t: 'go', k: '' }); await sleep(600);
   // a VRM
   await wear(p, files.vrm); ok('a VRM is worn', await until(p, () => duskgreen.me.av.skin?.kind === 'vrm' && duskgreen.S.mdl)); await shut(p);
@@ -30,6 +36,13 @@ try {
   // a plain GLB
   await wear(q, files.glb); ok('a plain GLB is worn', await until(q, () => duskgreen.me.av.skin?.kind === 'glb')); await shut(q); ok('others see that too', await seen(p, 'Ben'));
   ok('a model is brought to the standard height', await S(q, () => Math.abs(duskgreen.me.av.h / (1.8 * duskgreen.me.av.s0) - 1) < .01));
+  // squeezed files, and the older kind of VRM
+  const h0 = await S(q, () => duskgreen.S.mdl), worn = (P, kind, was) => until(P, ([kind, was]) => duskgreen.me.av.skin?.kind === kind && duskgreen.S.mdl && duskgreen.S.mdl !== was && duskgreen.me.av.skin.hash === duskgreen.S.mdl, [kind, was]);
+  await wear(q, files.draco); ok('a Draco-compressed model is worn', await worn(q, 'glb', h0) && await S(q, () => duskgreen.me.av.skin.tris === 12)); const h1 = await S(q, () => duskgreen.S.mdl);
+  await wear(q, files.meshopt); ok('a Meshopt-compressed model is worn', await worn(q, 'glb', h1) && await S(q, () => duskgreen.me.av.skin.tris === 12)); const h2 = await S(q, () => duskgreen.S.mdl);
+  await wear(q, files.old); ok('an older VRM 0.x model is worn', await worn(q, 'vrm', h2)); ok('and faces the way it walks', await S(q, () => { const v = duskgreen.me.av.skin.vrm, f = n => v.humanoid.getRawBoneNode(n).getWorldPosition(new (v.scene.position.constructor)()), g = duskgreen.me.av.g; g.updateMatrixWorld(true); const toe = g.worldToLocal(f('leftFoot').clone()), left = g.worldToLocal(f('leftHand').clone()); return left.x > .1 && toe.z > -.2; }));
+  for (const an of [0, 1, 4, 5]) await S(q, an => { const av = duskgreen.me.av; av.emo = an; av.emoT = .2; for (let i = 0; i < 6; i++) av.step(.03, an); }, an); ok('and moves', !q.errs.length);
+  const h3 = await S(q, () => duskgreen.S.mdl); await wear(q, files.glb); ok('back to the first one', await until(q, h => duskgreen.S.mdl === h && duskgreen.me.av.skin?.hash === h, h0)); await shut(q);
   // choosing not to look
   await S(q, () => duskgreen.sk.show(false)); ok('anyone can hide other people’s models', await unseen(q, 'Ada')); await S(q, () => duskgreen.sk.show(true)); ok('and show them again', await seen(q, 'Ada'));
   const ada = await S(q, () => [...duskgreen.S.people.values()].find(p => p.n === 'Ada').h); await S(q, h => duskgreen.sk.setPlain(h, true), ada); ok('or hide one person’s', await unseen(q, 'Ada')); await S(q, h => duskgreen.sk.setPlain(h, false), ada);
@@ -47,6 +60,14 @@ try {
   await send(p, { t: 'host', a: 'models', on: false }); ok('the host can switch own models off', await until(p, () => !duskgreen.me.av.skin && !duskgreen.sk.can()) && await unseen(q, 'Ada'));
   await S(p, () => duskgreen.open_you()); await sleep(400); ok('then nobody is offered one', await p.locator('#mf').count() === 0); await shut(p);
   await send(p, { t: 'host', a: 'models', on: true }); ok('and on again', await until(p, () => duskgreen.me.av.skin?.kind === 'vrm') && await seen(q, 'Ada'));
+  // the shop, a pet to try, and the weather
+  await S(q, () => duskgreen.sh.open()); await sleep(300); await q.click('#sheet li:has-text("Party hat") >> text="Try"'); ok('a hat can be tried on first', await S(q, () => duskgreen.me.av.worn.includes('party') && !duskgreen.S.wear.includes('party')));
+  await q.click('#sheet li:has-text("Party hat") >> text="Buy"'); await q.click('.dialog >> text="Buy"'); ok('and bought with candles', await until(q, () => duskgreen.S.wear.includes('party') && duskgreen.S.coins === 15 && duskgreen.me.av.worn.includes('party')));
+  ok('everyone sees it', await until(p, () => [...duskgreen.S.people.values()].some(x => x.n === 'Ben' && x.w.includes('party') && x.av?.worn.includes('party'))));
+  await q.click('#sheet li:has-text("Wizard hat") >> text="Buy"'); await q.click('.dialog >> text="Buy"'); { const no = await until(q, () => /costs 40 candles/.test(document.querySelector('#toast').textContent), null, 6000) && await S(q, () => !duskgreen.S.has.includes('wizard')); ok('nothing is sold on credit', no); if (!no) console.log(await S(q, () => [document.querySelector('#toast').textContent, duskgreen.S.has, duskgreen.S.coins, !!document.querySelector('.dialog')])); }
+  await q.locator('.tabs button').nth(1).click(); await sleep(200); await q.click('#sheet li:has-text("Fox") >> text="Try"'); ok('a pet can be tried', await until(q, () => duskgreen.sh.pets.get('me')?.kind === 'fox')); await shut(q); ok('and goes back when the shop closes', await until(q, () => !duskgreen.sh.pets.get('me')));
+  await S(q, () => duskgreen.wx.force(3, 'snow')); ok('winter comes with snow', await until(q, () => duskgreen.wx.now.join() === 'winter,snow' && duskgreen.W.ground.material.color.getHexString() === 'cfdadd'));
+  await S(q, () => duskgreen.wx.show(false)); ok('and anyone can switch the weather off', await until(q, () => duskgreen.wx.now[1] === '' && duskgreen.W.ground.material.color.getHexString() === '5d8a5a')); await S(q, () => { duskgreen.wx.show(true); duskgreen.wx.force(); });
   // the menus
   const dockIs = id => S(q, id => document.querySelector(`#dock [data-id=${id}]`).click(), id), txt = () => q.textContent('#sheet'), tab = async n => { await q.locator('.tabs button').nth(n).click(); await sleep(250); };
   ok('the dock has five places to go', await S(q, () => [...document.querySelectorAll('#dock button')].map(b => b.dataset.id).join()) === 'now,people,chat,home,you');

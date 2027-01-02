@@ -37,6 +37,7 @@ in `duskgreen-data`. Stop it with Ctrl+C.
 | `-domain town.example.org` | Only accept sign-ins for this address. Set it on any public town |
 | `-cert` / `-key` | Serve HTTPS directly; the files are re-read hourly |
 | `-captions address` | Speech program for live captions, see below |
+| `-alert-webhook address`, `-alert-mail-to address`, `-smtp host:port` | Tell you when a report is waiting and no host or helper is in town, see below |
 | `-proxy` | Trust the address headers of a proxy in front |
 | `-max 500`, `-per-ip 12` | Limits on people |
 
@@ -105,11 +106,14 @@ towards the town's current project.
 
 Under **You**, **Look**, anyone can wear a model of their own instead of the built-in
 look: a `.vrm` file (VRoid Studio and most avatar tools make these) or a plain
-`.glb`. VRM models walk, sit, wave and blink; a plain GLB plays its own
+`.glb`. VRM models (1.0 and the older 0.x) walk, sit, wave and blink, and
+their faces follow gestures; a plain GLB plays its own
 animations if they are named idle, walk, run, jump, sit or dance, and
 otherwise glides.
 
 - Every model is brought to the normal height, so nobody can be a giant.
+- Files compressed with Draco or Meshopt are fine. Basis (KTX2) textures are
+  not.
 - The town checks a file before keeping it: one self-contained file, at most
   150,000 triangles, 16 MB unless you change it with `-model-mb` (0 switches
   the feature off). `-model-space-mb` caps the disk all models may use (2048).
@@ -141,7 +145,34 @@ pass on the ones they know, and each is asked directly before it is shown, so
 nobody can list a town that does not want it. There is no central list. Any
 host can hide a town from their own visitors, or not show the list at all.
 
+### The shop, pets and the first minute
+
+- **Explore, Shop** sells things to wear, pets that follow you, and a few
+  pieces of furniture. Everything costs candles, and candles are only ever
+  earned in town (fishing, helping the town, turning up): there is nothing to
+  buy with real money, and no way to add one without changing the code.
+- Anything worn or any pet can be tried on before buying. Pets can be named.
+- A newcomer gets five small things to try (walk, look, wave, say hello, take
+  a home) and five candles for finishing. It can be skipped.
+
+### Seasons and weather
+
+The town follows the calendar: blossom in spring, orange trees in autumn, snow
+on the ground in winter, with rain, snow, falling leaves or petals now and
+then. Everyone in a town sees the same weather at the same moment. Under
+**You**, **Host**, choose whether the seasons follow the north or the south of
+the world; each visitor can switch the effects off under **Settings**.
+
 ### When someone makes a mess
+
+- A report reaches you even when you are away. Hosts and helpers who turned
+  on notifications get one on their phone. To be told some other way, start
+  the town with `-alert-webhook https://...` (a Discord or Slack webhook
+  address works) or with `-smtp mail.example.org:587 -alert-mail-to
+  you@example.org`, giving the mail server's name and password in the
+  `DUSKGREEN_SMTP_USER` and `DUSKGREEN_SMTP_PASS` environment variables.
+  These are only used when no host or helper is in town, and at most once
+  every two minutes.
 
 - **Home, Recent changes**: an owner can take back one person's changes to
   their home without touching anybody else's.
@@ -223,7 +254,12 @@ prints them cannot spoil the others.
 - VR has been tested with an emulated headset, not a real one.
 - Own models have been tried with one real VRM 1.0 model and with generated
   test files. Models from other tools may sit, walk or scale oddly.
-  Compressed models (Draco, Meshopt, Basis) are refused.
+  The older VRM 0.x format and Draco and Meshopt compression have only been
+  tried with small generated files, not with models from real tools.
+- Hats, pets and shop furniture belong to one town; they do not travel
+  through gates.
+- Alert emails have been tested against a stand-in mail server, not a real
+  one.
 
 ## Build it
 
@@ -231,7 +267,7 @@ Go 1.24 or newer, and Node for the client.
 
     cd web && npm install && node build.mjs && cd .. && go build -o duskgreen .
     go test ./...
-    ./build.sh 0.7.0                       # downloads for every system, in release/
+    ./build.sh 0.8.0                       # downloads for every system, in release/
     go run ./cmd/crowd -n 200 -for 1m      # fill a test town (start it with -proxy)
 
 `town/` is the whole world and knows nothing of networks; `ws/` is the

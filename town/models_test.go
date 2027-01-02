@@ -139,3 +139,29 @@ func TestEmptyLot(t *testing.T) {
 		t.Fatal("an empty lot can be walked onto")
 	}
 }
+
+// A file still on its way when its owner has already chosen another must not win.
+func TestLateUpload(t *testing.T) {
+	w := setup(t)
+	a := w.join("Ana")
+	h1, h2 := strings.Repeat("a1", 32), strings.Repeat("b2", 32)
+	kept := map[string]bool{h2: true}
+	w.HasModel, w.ModelMax = func(h string) bool { return kept[h] }, 1<<20
+	w.do(a, obj{"t": "model", "a": "want", "h": h1, "v": 1000})
+	who, hash, _, ok := w.TakeUpload(a.f.last("model")["k"].(string))
+	w.do(a, obj{"t": "model", "a": "want", "h": h2, "v": 1000})
+	if !ok || a.c.P.Model != h2 {
+		t.Fatal("setup")
+	}
+	kept[h1] = true
+	w.SetModel(who, hash)
+	if a.c.P.Model != h2 {
+		t.Fatal("the slow first file replaced the second choice")
+	}
+	w.do(a, obj{"t": "model", "a": "want", "h": h1, "v": 1000})
+	w.do(a, obj{"t": "model", "a": "none"})
+	w.SetModel(who, h1)
+	if a.c.P.Model != "" {
+		t.Fatal("taken off, yet it came back")
+	}
+}

@@ -93,13 +93,13 @@ void main(){ float y = p.y, w = max(0., dot(normalize(p.xz), normalize(vec2(-60.
   }
   land() {
     const flat = (g, c, y) => { const o = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: c })); o.rotation.x = -Math.PI / 2; o.position.y = y; this.scene.add(o); o.matrixAutoUpdate = false; o.updateMatrix(); return o; };
-    flat(new THREE.CircleGeometry(900, 48), '#5d8a5a', 0);
+    this.ground = flat(new THREE.CircleGeometry(900, 48), '#5d8a5a', 0);
     const st = '#c2a79c';
     flat(new THREE.CircleGeometry(13, 40), st, .012); flat(new THREE.CircleGeometry(12.4, 40), '#cdb4a6', .016);
     flat(new THREE.RingGeometry(40.6, 43.4, 96), st, .014);
     for (let k = 0; k < 14; k++) flat(new THREE.RingGeometry(46.5 + 32 * k, 49.5 + 32 * k, 120), st, .014);
     for (const r of [0, 1]) flat(r ? new THREE.PlaneGeometry(3.4, 1000) : new THREE.PlaneGeometry(1000, 3.4), st, .013);
-    flat(new THREE.PlaneGeometry(18, 28), '#6fa066', .02).position.set(-26, .02, 0);
+    this.pitch = flat(new THREE.PlaneGeometry(18, 28), '#6fa066', .02); this.pitch.position.set(-26, .02, 0);
     this.scene.children.at(-1).updateMatrix();
     // trees behind the plots and grass tufts, always the same for everyone
     const rnd = (() => { let s = 7; return () => (s = s * 16807 % 2147483647) / 2147483647; })();
@@ -109,7 +109,14 @@ void main(){ float y = p.y, w = max(0., dot(normalize(p.xz), normalize(vec2(-60.
     for (let i = 0; i < 900; i++) { const a = rnd() * 6.283, R = 14 + rnd() * 25, x = Math.cos(a) * R, z = Math.sin(a) * R; if (Math.abs(x) > 2.4 && Math.abs(z) > 2.4 && !(x < -16.5 && x > -35.5 && Math.abs(z) < 14.5) && ((x + 22) / 6.6) ** 2 + ((z + 25) / 5.6) ** 2 > 1) spots[2].push([x, 0, z, .6 + rnd() * .8, rnd() * 6]); }
     const greens = ['#4b7f58', '#5b9160', '#3f7360', '#6d9a55', '#c98a5e'].map(c => new THREE.Color(c));
     const tuft = [[0, 0, .3], [.09, .05, -.2], [-.08, .04, .5]].map(([x, z, r]) => ['k', x, .13, z, .07, .28, .05, 't', 0, 0, r]);
-    [KINDS[26].p, KINDS[27].p, tuft].forEach((p, k) => { const im = new THREE.InstancedMesh(build(p), this.mat, spots[k].length); spots[k].forEach(([x, y, z, s, r], i) => { im.setMatrixAt(i, m.compose(v.set(x, y, z), q.setFromAxisAngle(up, r), new THREE.Vector3(s, s, s))); im.setColorAt(i, greens[k === 2 ? i % 2 + 1 : i % 5 === 4 && k ? 2 : i % 5]); }); im.frustumCulled = false; this.scene.add(im); });
+    [KINDS[26].p, KINDS[27].p, tuft].forEach((p, k) => { const im = new THREE.InstancedMesh(build(p), this.mat, spots[k].length); spots[k].forEach(([x, y, z, s, r], i) => { im.setMatrixAt(i, m.compose(v.set(x, y, z), q.setFromAxisAngle(up, r), new THREE.Vector3(s, s, s))); im.setColorAt(i, greens[k === 2 ? i % 2 + 1 : i % 5 === 4 && k ? 2 : i % 5]); }); im.frustumCulled = false; this.scene.add(im); (this.flora ||= []).push(im); });
+  }
+  // 0 spring, 1 summer, 2 autumn, 3 winter: the ground and the town's own trees change; what people planted keeps its paint
+  setSeason(s) {
+    const P = [['#6fae62', '#8cc56f', '#5a9a66', '#f0b6c8', '#e58fb0'], ['#4b7f58', '#5b9160', '#3f7360', '#6d9a55', '#c98a5e'], ['#c9752f', '#d9a441', '#b5472f', '#8f8a3a', '#d98f4e'], ['#d8e2e6', '#eef3f5', '#c4d0d6', '#b9c6c6', '#e6ecee']][s].map(c => new THREE.Color(c));
+    const pine = new THREE.Color(s === 3 ? '#8fb0a6' : '#3f7360'), tuft = [['#7fb568', '#8cc56f'], ['#5b9160', '#3f7360'], ['#a89a4e', '#8f8a3a'], ['#e3eaec', '#cfdadd']][s].map(c => new THREE.Color(c));
+    this.ground.material.color.set(['#69985c', '#5d8a5a', '#7d8a50', '#cfdadd'][s]); this.pitch.material.color.set(['#79aa68', '#6fa066', '#8d9a58', '#dbe4e6'][s]);
+    this.flora.forEach((im, k) => { for (let i = 0; i < im.count; i++) im.setColorAt(i, k === 2 ? tuft[i % 2] : k === 1 ? (s === 1 ? P[i % 5 === 4 ? 2 : i % 5] : pine) : P[i % 5]); im.instanceColor.needsUpdate = true; });
   }
   green() {
     const P = [], L = [], add = (kind, x, y, z, rot, col, s = 1) => { // place a catalogue piece by hand

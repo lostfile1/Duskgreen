@@ -110,6 +110,8 @@ func init() {
 		"log":     (*Town).logView,
 		"styles":  (*Town).styles,
 		"model":   (*Town).model,
+		"shop":    (*Town).shop_,
+		"guided":  (*Town).guided,
 		"stats":   (*Town).statsView,
 		"proj":    (*Town).project,
 		"fish":    (*Town).fish,
@@ -430,6 +432,10 @@ func (t *Town) piece(c *Client, m *in) {
 		if !validPiece(&m.P) {
 			return
 		}
+		if !mayPlace(c.P, m.P[1]) {
+			t.toast(c, "That one comes from the shop.")
+			return
+		}
 		if len(h.Pieces) >= MaxPieces {
 			t.toast(c, "This home is full (%d pieces). Remove something first.", MaxPieces)
 			return
@@ -491,7 +497,7 @@ func (t *Town) importHome(c *Client, m *in) {
 				continue
 			}
 		}
-		if validPiece(&p) {
+		if validPiece(&p) && mayPlace(c.P, p[1]) {
 			p[0] = len(ps) + 1
 			at[i] = p[0]
 			ps = append(ps, p)
@@ -1116,6 +1122,7 @@ func (t *Town) report(c *Client, m *in) {
 	}
 	t.touchTown()
 	t.toast(c, "Reported to the host, with the last few lines said nearby.")
+	t.alertStaff(r)
 	t.staff()
 }
 
@@ -1448,6 +1455,9 @@ func (t *Town) host(c *Client, m *in) {
 			}
 			t.St.Note = clean(m.M, 200)
 			t.cast(obj{"t": "town", "name": t.St.Name, "note": t.St.Note, "rules": t.St.Rules})
+		case "south":
+			t.St.South = m.On
+			t.cast(obj{"t": "south", "on": m.On})
 		case "rules":
 			t.St.Rules = cleanLines(m.M, 800)
 			t.cast(obj{"t": "town", "name": t.St.Name, "note": t.St.Note, "rules": t.St.Rules})

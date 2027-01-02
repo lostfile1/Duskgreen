@@ -80,7 +80,7 @@ func openMaking(s Signed) (*makingDoc, []Piece, bool) {
 			}
 		}
 		q := Piece{i + 1, p[0], p[1], p[2], p[3], p[4], p[5]}
-		if !validPiece(&q) {
+		if !validPiece(&q) || q[1] >= ShopKind0 { // shop furniture is not for resale
 			return nil, nil, false
 		}
 		ps = append(ps, q)

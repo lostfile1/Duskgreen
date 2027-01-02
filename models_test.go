@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"os"
 	"strings"
 	"testing"
 )
@@ -44,7 +45,7 @@ func TestCheckModel(t *testing.T) {
 		"far buffer":  glb(strings.Replace(triangle, `{"byteLength":36}`, `{"byteLength":36,"uri":"https://elsewhere.example/a.bin"}`, 1), 36),
 		"far picture": glb(strings.Replace(triangle, `"nodes":[{`, `"images":[{"uri":"//elsewhere.example/track.png"}],"nodes":[{`, 1), 36),
 		"file beside": glb(strings.Replace(triangle, `"nodes":[{`, `"images":[{"uri":"skin.png"}],"nodes":[{`, 1), 36),
-		"draco":       glb(strings.Replace(triangle, `"nodes":[{`, `"extensionsRequired":["KHR_draco_mesh_compression"],"nodes":[{`, 1), 36),
+		"basis":       glb(strings.Replace(triangle, `"nodes":[{`, `"extensionsRequired":["KHR_texture_basisu"],"nodes":[{`, 1), 36),
 		"too heavy":   glb(strings.Replace(triangle, `"count":3`, `"count":3000000`, 1), 36),
 		"bad index":   glb(strings.Replace(triangle, `"POSITION":0`, `"POSITION":7`, 1), 36),
 		"huge json":   glb(`{"x":"`+strings.Repeat("a", maxModelJSON)+`"}`, 0),
@@ -65,4 +66,18 @@ func FuzzCheckModel(f *testing.F) {
 	f.Add(glb(triangle, 36))
 	f.Add(glb(`{"meshes":[{"primitives":[{"indices":-1}]}]}`, 0))
 	f.Fuzz(func(t *testing.T, b []byte) { checkModel(b) })
+}
+
+// Models squeezed with Draco or Meshopt are taken; the test files were made
+// from web/test/tiny.mjs's pyramid with gltf-transform.
+func TestCompressedModels(t *testing.T) {
+	for _, n := range []string{"draco", "meshopt"} {
+		b, err := os.ReadFile("web/test/" + n + ".glb")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if why := checkModel(b); why != "" {
+			t.Fatal(n, "refused:", why)
+		}
+	}
 }

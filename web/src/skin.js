@@ -2,10 +2,13 @@
 // and the libraries it needs are only fetched when a model is first shown.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { T } from './i18n.js';
 
 const ARM = 1.4, MAXTRI = 150000; // how far an arm drops from a T-pose to hang by the side
+let draco = null; // fetches its decoder from draco/ the first time a compressed model turns up
 export class Unfit extends Error { unfit = true; } // a file we will not show; the message is for its owner
 
 // Big pictures are made smaller, so that one heavy model cannot fill a phone's memory.
@@ -19,7 +22,7 @@ function shrink(model, max) {
 }
 
 export async function loadSkin(buf, texMax = 1024) {
-  const loader = new GLTFLoader(); loader.register(p => new VRMLoaderPlugin(p));
+  const loader = new GLTFLoader(); loader.register(p => new VRMLoaderPlugin(p)); loader.setMeshoptDecoder(MeshoptDecoder); loader.setDRACOLoader(draco ||= new DRACOLoader().setDecoderPath('draco/').setWorkerLimit(1));
   let gltf; try { gltf = await loader.parseAsync(buf, ''); } catch { throw new Unfit(T('That model could not be opened.')); }
   const vrm = gltf.userData.vrm, model = vrm ? vrm.scene : gltf.scene; let tris = 0;
   if (vrm) { VRMUtils.removeUnnecessaryVertices(model); VRMUtils.combineSkeletons?.(model); VRMUtils.rotateVRM0(vrm); }
@@ -37,7 +40,7 @@ class Skin {
   constructor(gltf, vrm, model, box, size, mid, tris) {
     // one unit tall, feet on the ground, standing over the middle
     const k = 1 / size.y, fit = new THREE.Group(); fit.add(model); fit.scale.setScalar(k); fit.position.set(-mid.x * k, -box.min.y * k, -mid.z * k);
-    this.root = new THREE.Group(); this.root.add(fit); this.vrm = vrm; this.model = model; this.tris = tris; this.kind = vrm ? 'vrm' : 'glb'; this.blink = 2; this.t = 0;
+    this.root = new THREE.Group(); this.root.add(fit); this.vrm = vrm; this.model = model; this.tris = tris; this.kind = vrm ? 'vrm' : 'glb'; this.blink = 2; this.t = 0; this.face = {};
     // something wide, like a dragon, is shrunk until it takes no more room than two people side by side
     this.fit = vrm ? 1 : Math.min(1, 1.5 / (Math.max(size.x, size.z) * k));
     if (vrm) {
@@ -67,7 +70,10 @@ class Skin {
       const hd = b.neck || b.head; if (hd) { L(hd.rotation, 'x', P.hx); L(hd.rotation, 'z', P.hz); L(hd.rotation, 'y', an === 5 ? 0 : P.turn); }
       if (b.hips) L(b.hips.rotation, 'y', an === 5 ? P.turn : 0);
       L(root.position, 'y', an === 4 ? (.2 - this.hip * 1.8) * s : P.y * s);
-      if ((this.blink -= dt) < -.13) this.blink = 1.5 + Math.random() * 4; this.vrm.expressionManager?.setValue('blink', this.blink < 0 ? 1 : 0);
+      const em = this.vrm.expressionManager; if (em) { // the face follows what the body is doing
+        const e = P.emo, want = { happy: e === 1 || e === 3 ? 1 : e === 0 || e === 7 ? .8 : e === 2 ? .6 : an === 5 ? .6 : 0, relaxed: e === 4 || e === 6 ? .7 : 0, sad: e === 5 ? .5 : 0, aa: e === 1 || e === 3 ? .35 + Math.sin(this.t * 14) * .25 : 0 };
+        for (const n in want) { const v = this.face[n] = (this.face[n] || 0) + (want[n] - (this.face[n] || 0)) * Math.min(1, dt * 10); em.setValue(n, v < .01 ? 0 : v); }
+        if ((this.blink -= dt) < -.13) this.blink = 1.5 + Math.random() * 4; em.setValue('blink', an === 6 ? 1 : this.blink < 0 && this.face.happy < .5 ? 1 : 0); }
       this.vrm.update(Math.min(dt, .05));
     } else {
       if (this.mixer) { const a = this.clips[an] || this.clips[0]; if (a !== this.cur) { a.reset().fadeIn(.2).play(); this.cur?.fadeOut(.2); this.cur = a; } this.mixer.update(dt); }

@@ -93,7 +93,12 @@ type Person struct {
 	Came      string          `json:"came,omitempty"`  // the last day this visit was counted
 	Back      bool            `json:"back,omitempty"`  // has come again after the first day
 	Fish      map[int][2]int  `json:"fish,omitempty"`  // kind: how many, biggest
-	Model     string          `json:"model,omitempty"` // their own model, by the hash of its file   // left something behind, so keep
+	Model     string          `json:"model,omitempty"` // their own model, by the hash of its file
+	Has       map[string]bool `json:"has,omitempty"`   // bought from the town shop
+	Wear      []string        `json:"wear,omitempty"`  // what of it is on
+	Pet       string          `json:"pet,omitempty"`
+	PetName   string          `json:"petName,omitempty"`
+	Guided    bool            `json:"guided,omitempty"` // finished the first walk round   // left something behind, so keep
 }
 
 type Entry struct {
@@ -233,5 +238,6 @@ type State struct {
 	Cur       string              `json:"cur,omitempty"`
 	Catch     *Catch              `json:"catch,omitempty"`
 	NoModels  bool                `json:"nomodels,omitempty"`
+	South     bool                `json:"south,omitempty"` // seasons as south of the equator
 	BadModels map[string]bool     `json:"badmodels,omitempty"`
 }

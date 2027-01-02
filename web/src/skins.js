@@ -17,7 +17,7 @@ export function inspect(buf) {
   if (buf.byteLength < 28 || v.getUint32(0, true) !== 0x46546c67 || v.getUint32(4, true) !== 2 || v.getUint32(8, true) !== buf.byteLength || v.getUint32(16, true) !== 0x4e4f534a) return bad;
   let g; try { g = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, v.getUint32(12, true)))); } catch { return bad; }
   if ([...(g.buffers || []), ...(g.images || [])].some(x => x.uri && !String(x.uri).startsWith('data:'))) return T('That model loads parts from other files. Save it as a single GLB or VRM file.');
-  if ((g.extensionsRequired || []).some(e => ['KHR_draco_mesh_compression', 'EXT_meshopt_compression', 'KHR_texture_basisu'].includes(e))) return T('That model is compressed in a way this town cannot open. Save it without Draco, Meshopt or Basis compression.');
+  if ((g.extensionsRequired || []).includes('KHR_texture_basisu')) return T('That model’s pictures are compressed in a way this town cannot open. Save it without Basis (KTX2) textures.');
   return '';
 }
 

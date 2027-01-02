@@ -59,6 +59,7 @@ func (t *Town) model(c *Client, m *in) {
 	now := t.Now()
 	switch m.A {
 	case "none":
+		delete(t.wanted, c.H)
 		if c.P.Model != "" {
 			c.P.Model = ""
 			t.modelChanged(c)
@@ -84,6 +85,10 @@ func (t *Town) model(c *Client, m *in) {
 			t.toast(c, "Slow down a little.")
 			return
 		}
+		if t.wanted == nil {
+			t.wanted = map[string]string{}
+		}
+		t.wanted[c.H] = m.H  // a file still on its way from an earlier choice must not win
 		if t.HasModel(m.H) { // somebody brought the same file before
 			c.P.Model = m.H
 			t.modelChanged(c)
@@ -122,9 +127,10 @@ func (t *Town) TakeUpload(k string) (who, hash string, size int, ok bool) {
 // SetModel is called once the file has arrived and been checked.
 func (t *Town) SetModel(h, hash string) {
 	p := t.People[h]
-	if p == nil || !isHash(hash) || t.St.BadModels[hash] {
+	if p == nil || !isHash(hash) || t.St.BadModels[hash] || t.wanted[h] != hash {
 		return
 	}
+	delete(t.wanted, h)
 	p.Model = hash
 	t.touch(p)
 	if c := t.byH[h]; c != nil {

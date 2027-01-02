@@ -11,7 +11,27 @@ export const LOOK = [
   { n: 'Face', of: ['Calm', 'Happy', 'Sleepy', 'Wide-eyed', 'Glasses', 'Robot'] }, { n: 'Height', of: ['Small', 'Short|height', 'Middle', 'Tall'] }, { n: 'Extra', of: ['Nothing', 'Scarf', 'Backpack', 'Tail', 'Wings', 'Cap', 'Halo'] }];
 export const randomLook = () => { const l = LOOK.map(k => Math.floor(Math.random() * k.of.length)); if (l[0] > 5 && Math.random() < .7) l[0] %= 6; if (!l[1]) l[1] = 1; return l; };
 
-function parts(l) {
+// Things from the town shop. Each goes on the head (h), the body (b) or into the right hand (a).
+const ring = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * 6.2832, i));
+export const WEAR = {
+  party: ['h', [['k', 0, .63, 0, .24, .38, .24, '#e77fa8'], ['s', 0, .84, 0, .09, .09, .09, '#f0c75e'], ['c', 0, .46, 0, .27, .03, .27, '#f0c75e']]],
+  straw: ['h', [['c', 0, .47, 0, .84, .04, .84, '#e0c27a'], ['c', 0, .55, 0, .48, .16, .48, '#e0c27a'], ['c', 0, .5, 0, .5, .05, .5, '#94404a']]],
+  flowers: ['h', ring(9, (a, i) => ['s', Math.cos(a) * .25, .47, Math.sin(a) * .23, .12, .1, .12, ['#e77fa8', '#f0c75e', '#f4f1ea'][i % 3]]).concat(ring(9, a => ['s', Math.cos(a + .35) * .25, .45, Math.sin(a + .35) * .23, .09, .07, .09, '#5f8f52']))],
+  top: ['h', [['c', 0, .47, 0, .68, .04, .68, '#241d2b'], ['c', 0, .68, 0, .42, .4, .42, '#241d2b'], ['c', 0, .53, 0, .44, .07, .44, '#d8495a']]],
+  phones: ['h', [['b', 0, .5, 0, .56, .05, .09, '#2f3440'], ['b', -.26, .36, 0, .04, .26, .07, '#2f3440'], ['b', .26, .36, 0, .04, .26, .07, '#2f3440'], ['b', -.27, .25, 0, .08, .2, .2, '#d8495a'], ['b', .27, .25, 0, .08, .2, .2, '#d8495a']]],
+  wizard: ['h', [['c', 0, .47, 0, .84, .04, .84, '#4a3f66'], ['k', 0, .8, 0, .46, .66, .46, '#4a3f66'], ['c', 0, .52, 0, .47, .06, .47, '#f0c75e'], ['s', 0, .72, .15, .09, .09, .05, '#f0c75e']]],
+  crown: ['h', [['c', 0, .5, 0, .46, .1, .46, '#f0c75e'], ...ring(6, a => ['k', Math.cos(a) * .19, .61, Math.sin(a) * .19, .1, .14, .1, '#f0c75e']), ['s', 0, .5, .23, .08, .08, .05, '#d8495a'], ['s', .2, .5, -.11, .07, .07, .05, '#6fa3c8'], ['s', -.2, .5, -.11, .07, .07, .05, '#5f8f52']]],
+  glasses: ['h', [['b', -.11, .25, .222, .17, .11, .02, '#17191f'], ['b', .11, .25, .222, .17, .11, .02, '#17191f'], ['b', 0, .27, .222, .08, .025, .02, '#17191f'], ['b', -.215, .27, .1, .02, .025, .24, '#17191f'], ['b', .215, .27, .1, .02, .025, .24, '#17191f']]],
+  scarf: ['b', [['b', 0, .62, 0, .42, .12, .37, '#2f8f9d'], ['b', 0, .62, .19, .42, .05, .005, '#f4f1ea'], ['b', -.1, .42, .17, .11, .36, .05, '#2f8f9d'], ['b', -.1, .3, .175, .11, .05, .05, '#f4f1ea']]],
+  bow: ['b', [['b', -.075, .55, .145, .1, .09, .03, '#d8495a'], ['b', .075, .55, .145, .1, .09, .03, '#d8495a'], ['b', 0, .55, .15, .05, .06, .04, '#94404a']]],
+  pack: ['b', [['b', 0, .34, -.23, .38, .46, .2, '#5f8f52'], ['b', 0, .24, -.35, .26, .2, .06, '#39705a'], ['b', 0, .58, -.23, .4, .06, .22, '#39705a'], ['b', -.15, .4, .14, .05, .4, .02, '#39705a'], ['b', .15, .4, .14, .05, .4, .02, '#39705a']]],
+  cape: ['b', [['b', 0, .26, -.19, .56, .7, .03, '#94404a', 0, .14], ['b', 0, .6, 0, .5, .06, .34, '#94404a'], ['s', 0, .58, .16, .08, .08, .05, '#f0c75e']]],
+  wings: ['b', [-1, 1].flatMap(s => [['b', s * .4, .5, -.2, .62, .36, .03, '#f0c75e', s * .45, 0, s * .45], ['b', s * .36, .28, -.2, .44, .26, .03, '#ffe9a8', s * .45, 0, s * .2], ['b', s * .3, .12, -.19, .26, .16, .03, '#f0c75e', s * .45, 0, 0]])],
+  balloon: ['a', [['b', 0, .16, .08, .012, 1.3, .012, '#f4f1ea'], ['s', 0, .98, .08, .38, .46, .38, '#d8495a'], ['k', 0, .75, .08, .08, .06, .08, '#d8495a', 0, 3.1416]]],
+  lantern: ['a', [['b', 0, -.56, .07, .02, .14, .02, '#2f3440'], ['k', 0, -.62, .07, .2, .07, .2, '#2f3440'], ['b', 0, -.74, .07, .14, .18, .14, '#ffd27a'], ['b', 0, -.84, .07, .17, .03, .17, '#2f3440']]],
+};
+
+function parts(l, worn = []) {
   const at = (i) => LOOK[i].of[l[i] % LOOK[i].of.length], ix = i => l[i] % LOOK[i].of.length;
   const sk = at(0), hc = at(2), tc = at(5), bc = at(6), ink = '#241d2b';
   const face = ix(7), head = [['b', 0, .23, 0, .46, .44, .42, sk], ['b', 0, 0, 0, .16, .1, .16, sk]];
@@ -51,21 +71,23 @@ function parts(l) {
   const sleeve = top === 3 ? '#f4f1ea' : tc;
   const arm = [['b', 0, -.14, 0, .13, .32, .15, sleeve], ['b', 0, -.4, 0, .11, .22, .12, sk]];
   const leg = [['b', 0, -.22, 0, .17, .46, .19, top === 2 ? sk : bc], ['b', 0, -.5, .03, .18, .12, .26, ink]];
-  return [head, body, arm, leg];
+  const held = []; for (const id of worn) { const w = WEAR[id]; if (w) (w[0] === 'h' ? head : w[0] === 'b' ? body : held).push(...w[1]); }
+  return [head, body, arm, leg, held];
 }
 
 const ROD = build([['b', 0, -.5, .55, .035, .035, 2.1, '#6b4630', 0, -.95], ['b', 0, -.52, 0, .05, .16, .05, '#2f3440']]);
 export class Avatar {
-  constructor(look, mat) { this.g = new THREE.Group(); this.mat = mat; this.t = Math.random() * 9; this.setLook(look); this.emo = -1; this.emoT = 0; }
+  constructor(look, mat, worn = []) { this.g = new THREE.Group(); this.mat = mat; this.t = Math.random() * 9; this.worn = worn; this.setLook(look); this.emo = -1; this.emoT = 0; }
+  setWear(worn) { this.worn = worn || []; this.setLook(this.look); }
   setLook(look) {
-    const key = look.join();
+    const key = look.join() + '|' + this.worn.join(); this.look = look;
     if (key === this.key) return;
     this.key = key; this.drop();
-    const [h, b, a, l] = parts(look).map(p => build(p));
-    this.geos = [h, b, a, l];
+    const [h, b, a, l, hd] = parts(look, this.worn).map(p => p.length ? build(p) : null);
+    this.geos = [h, b, a, l, hd].filter(Boolean);
     const mk = (g, x, y) => { const m = new THREE.Mesh(g, this.mat); m.position.set(x, y, 0); m.matrixAutoUpdate = true; this.g.add(m); return m; };
     this.body = mk(b, 0, .56); this.head = mk(h, 0, 1.2);
-    this.armL = mk(a, -.29, 1.12); this.armR = mk(a, .29, 1.12); this.rod = new THREE.Mesh(ROD, this.mat); this.rod.visible = false; this.armR.add(this.rod); this.legL = mk(l, -.11, .58); this.legR = mk(l, .11, .58);
+    this.armL = mk(a, -.29, 1.12); this.armR = mk(a, .29, 1.12); this.rod = new THREE.Mesh(ROD, this.mat); this.rod.visible = false; this.armR.add(this.rod); this.held = null; if (hd) { this.held = new THREE.Mesh(hd, this.mat); this.armR.add(this.held); } this.legL = mk(l, -.11, .58); this.legR = mk(l, .11, .58);
     this.own = [this.body, this.head, this.armL, this.armR, this.legL, this.legR];
     this.s0 = [.82, .92, 1, 1.1][look[8] % 4]; this.g.scale.setScalar(this.s0); this.h = 1.8 * this.s0;
     if (this.skin) this.cover();
@@ -88,7 +110,7 @@ export class Avatar {
     if (an === 4) { y = -.44; lL = lR = -1.5; aL = aR = -.5; }
     if (an === 5) { y = Math.abs(w) * .1; aL = -1.8 + w * .7; aR = -1.8 - w * .7; hz = w * .18; turn = Math.sin(s.t / 2) * .5; lL = w * .35; lR = -w * .35; }
     if (an === 6) { lean = -1.5; y = .25; }
-    if (an === 7) { aR = -1.25 + w * .03; aL = -.2; y = w * .006; } if (s.rod.visible !== (an === 7 && !s.skin)) s.rod.visible = an === 7 && !s.skin;
+    if (an === 7) { aR = -1.25 + w * .03; aL = -.2; y = w * .006; } if (s.rod.visible !== (an === 7 && !s.skin)) s.rod.visible = an === 7 && !s.skin; if (s.held) s.held.visible = an !== 7;
     if (s.emoT > 0) {
       s.emoT -= dt; const f = Math.sin(s.emoT * 14);
       if (s.emo === 0) { aRz = 2.6 + f * .3; aR = 0; }
@@ -101,7 +123,7 @@ export class Avatar {
       if (s.emo === 7) { aL = aR = -1.2; aLz = .5; aRz = -.5; }
     }
     s.g.rotation.x += (lean - s.g.rotation.x) * k;
-    if (s.skin) return s.skin.pose({ aL, aR, lL, lR, y, tilt, hx, hz, aLz, aRz, turn }, k, dt, an);
+    if (s.skin) return s.skin.pose({ aL, aR, lL, lR, y, tilt, hx, hz, aLz, aRz, turn, emo: s.emoT > 0 ? s.emo : -1 }, k, dt, an);
     const L = (o, p, v) => o[p] += (v - o[p]) * k;
     L(s.armL.rotation, 'x', aL); L(s.armR.rotation, 'x', aR); L(s.armL.rotation, 'z', aLz); L(s.armR.rotation, 'z', aRz);
     L(s.legL.rotation, 'x', lL); L(s.legR.rotation, 'x', lR); L(s.body.rotation, 'x', tilt); L(s.head.rotation, 'x', hx); L(s.head.rotation, 'z', hz); L(s.head.rotation, 'y', an === 5 ? 0 : turn);

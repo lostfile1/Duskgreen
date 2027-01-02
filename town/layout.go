@@ -99,7 +99,7 @@ const (
 	kFire, kPlanter, kTree, kBush       = 24, 25, 26, 28
 	kFlowers, kBench, kMusic, kStrings  = 29, 31, 32, 38
 	kComputer                           = 45
-	KindCount                           = 63
+	KindCount                           = 71
 )
 
 // starter returns a small finished home so nobody begins with an empty lot.

@@ -97,6 +97,7 @@ type Town struct {
 	HostCode  string
 	VAPID     string                            // public key for notifications; empty when they are off
 	Push      func(h string, s Sub, msg []byte) // must not block
+	Alert     func(title, body string)          // a report is waiting and no staff are here; must not block
 	CheckSub  func(Sub) bool
 	told      map[string]*bucket
 	game      *game
@@ -104,6 +105,7 @@ type Town struct {
 	HasModel  func(hash string) bool                   // whether the keeper of model files has this one. nil: no own models
 	ModelMax  int                                      // the biggest model taken, in bytes
 	uploads   map[string]upload
+	wanted    map[string]string // person: the model they last asked to wear
 	listening int
 	Meet      func(url string) bool // ask a town whether it wants to be listed
 	Log       []Act
@@ -503,7 +505,7 @@ func (t *Town) toHome(h *Home, v any) {
 // ---- views ----
 
 func (t *Town) face(c *Client) obj {
-	return obj{"id": c.ID, "h": c.H, "n": c.P.Name, "l": c.P.Look, "r": c.P.Role, "home": c.P.Home, "mdl": t.modelOf(c.P),
+	return obj{"id": c.ID, "h": c.H, "n": c.P.Name, "l": c.P.Look, "r": c.P.Role, "home": c.P.Home, "mdl": t.modelOf(c.P), "w": c.P.wearing(), "pet": c.P.Pet, "petn": c.P.PetName,
 		"x": round2(c.x), "y": round2(c.y), "z": round2(c.z)}
 }
 
@@ -777,10 +779,10 @@ func (t *Town) Join(peer Peer, r JoinReq) (*Client, string) {
 		}
 	}
 	news, mail := p.News, p.Mail
-	w := obj{"t": "welcome", "id": c.ID, "h": h, "new": isNew, "now": now.UnixMilli(), "town": obj{"name": t.St.Name, "note": t.St.Note, "rules": t.St.Rules, "closed": t.St.Invite != ""},
+	w := obj{"t": "welcome", "id": c.ID, "h": h, "new": isNew, "now": now.UnixMilli(), "town": obj{"name": t.St.Name, "note": t.St.Note, "rules": t.St.Rules, "closed": t.St.Invite != "", "south": t.St.South},
 		"homes": homes, "people": people, "wall": pack4(t.St.Wall), "music": t.St.Music, "events": t.eventsView(c), "news": news, "mail": mail,
 		"lanterns": Lanterns, "score": t.St.Score, "ball": t.ball[:3], "echoes": t.echoesView(c), "away": now.Unix() - p.Seen, "blooms": p.Blooms,
-		"noecho": p.NoEcho, "role": p.Role, "home": p.Home, "thirsty": t.thirsty(c), "vapid": t.VAPID, "quiet": p.Quiet, "subs": len(p.Subs), "coins": p.Coins, "gates": t.St.Gates, "from": p.From, "apart": apart, "kinds": KindCount, "capts": t.Listen != nil, "fish": p.Fish, "catch": t.St.Catch, "mdl": t.modelOf(p), "models": t.modelLimit()}
+		"noecho": p.NoEcho, "role": p.Role, "home": p.Home, "thirsty": t.thirsty(c), "vapid": t.VAPID, "quiet": p.Quiet, "subs": len(p.Subs), "coins": p.Coins, "gates": t.St.Gates, "from": p.From, "apart": apart, "kinds": KindCount, "capts": t.Listen != nil, "fish": p.Fish, "catch": t.St.Catch, "shop": shop, "has": t.shopView(c)["has"], "guided": p.Guided, "wear": p.wearing(), "pet": p.Pet, "petn": p.PetName, "mdl": t.modelOf(p), "models": t.modelLimit()}
 	if isNew {
 		w["away"] = 0
 	}
