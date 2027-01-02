@@ -26,7 +26,7 @@ unpack it, and in its folder run
     ./duskgreen
 
 Open http://localhost:8420. The terminal prints a host code; go in, open
-**You**, scroll to the end and enter it to become the host. Everything is kept
+**You**, choose **Host** and enter it to become the host. Everything is kept
 in `duskgreen-data`. Stop it with Ctrl+C.
 
 | Option | What it does |
@@ -73,7 +73,7 @@ downloaded:
     whisper-server -m models/ggml-base.bin --port 8080
     ./duskgreen -captions http://127.0.0.1:8080/inference
 
-Each person turns captions on under **You**, and anyone who turns their voice on
+Each person turns captions on under **You**, **Settings**, and anyone who turns their voice on
 is told the town writes captions. Any program that takes a WAV file the same way
 and answers `{"text": "..."}` will do. One phrase is handled at a time, so a
 busy town needs a small model or a fast computer.
@@ -81,7 +81,7 @@ busy town needs a small model or a fast computer.
 ### Languages
 
 English, Spanish, French, German and Portuguese, chosen from the browser and
-changeable at the door or under **You**. All but English were translated by AI
+changeable at the door or under **You**, **Settings**. All but English were translated by AI
 and could use a native speaker's eye. To add one, copy a file in
 `web/src/lang`, translate it and list it in `web/src/i18n.js`;
 `node test/strings.mjs` says what is missing. What people write themselves is
@@ -89,21 +89,21 @@ not translated.
 
 ### Is anyone coming back?
 
-Under **You**, **Visitors** shows how many people came each day, how many were
+Under **You**, **Host**, **Visitors** shows how many people came each day, how many were
 new, and how many newcomers returned on a later day. That last number is the
 one that says whether a town is working. Only counts are kept: nothing in them
 says who anyone is.
 
 ### Public buildings
 
-Under **You**, the host can add buildings that belong to the town: a café, a
+Under **You**, **Host**, the host can add buildings that belong to the town: a café, a
 library, a hall. Anyone can walk in, plans can be held there, and only the
 host and helpers can build in them. Whatever their vending machines earn goes
 towards the town's current project.
 
 ### People's own models
 
-Under **You**, anyone can wear a model of their own instead of the built-in
+Under **You**, **Look**, anyone can wear a model of their own instead of the built-in
 look: a `.vrm` file (VRoid Studio and most avatar tools make these) or a plain
 `.glb`. VRM models walk, sit, wave and blink; a plain GLB plays its own
 animations if they are named idle, walk, run, jump, sit or dance, and
@@ -115,7 +115,7 @@ otherwise glides.
   the feature off). `-model-space-mb` caps the disk all models may use (2048).
 - Each visitor can hide other people's models, for everyone or for one person.
   Phones load fewer of them, and only for people close by.
-- The host can switch own models off under **You**, or take one person's
+- The host can switch own models off under **You**, **Host**, or take one person's
   model out of the town from their card; that file cannot be worn there again.
 - Files live in `duskgreen-data/models` and are **not** in the daily backup:
   everyone keeps their own copy in their browser and sends it again if needed.
@@ -131,12 +131,12 @@ under Home, Another building.
 
 ### House rules
 
-Under **You**, the host can write rules that newcomers see and agree to before
+Under **You**, **Host**, the host can write rules that newcomers see and agree to before
 they come in, and that everyone sees again when they change.
 
 ### Being found
 
-Under **You**, the host can list the town and introduce it to one other. Towns
+Under **You**, **Host**, the host can list the town and introduce it to one other. Towns
 pass on the ones they know, and each is asked directly before it is shown, so
 nobody can list a town that does not want it. There is no central list. Any
 host can hide a town from their own visitors, or not show the list at all.
@@ -182,7 +182,7 @@ machines, quizzes, games. See [Programming the computers](docs/PROGRAMMING.md).
 | Everyone starts with an empty lot | A finished home from the first minute, from twelve kinds: cottage, castle, windmill, treehouse and more |
 | Nothing to work towards | The town builds things together: a fountain, a stage that carries your voice, a clock tower, a lighthouse, a big wheel to ride. Everyone chips in candles, and the helpers' names stay on it |
 | Nothing to do alone | A pond with eighteen things to catch, some only at night and one only when three people fish together, and a book to collect them in |
-| Nothing to do | **Now** always lists real things to do at this moment, with a button that takes you there. Tag, hide and seek, and draw and guess start in one tap |
+| Nothing to do | **Explore** always lists real things to do at this moment, with a button that takes you there. Tag, hide and seek, and draw and guess start in one tap |
 | No reason to come back | Clubs: a few people with a house they build together, a chat that waits for you, and their own plans |
 | Hours of learning, downloads, headsets (Second Life, Horizon) | A link, a name, and you are in. Works on phones. VR is optional |
 | Ghost streets of abandoned buildings (Second Life) | Homes unvisited for 30 days are packed away whole and come back when their owner does |
@@ -231,7 +231,7 @@ Go 1.24 or newer, and Node for the client.
 
     cd web && npm install && node build.mjs && cd .. && go build -o duskgreen .
     go test ./...
-    ./build.sh 0.6.0                       # downloads for every system, in release/
+    ./build.sh 0.7.0                       # downloads for every system, in release/
     go run ./cmd/crowd -n 200 -for 1m      # fill a test town (start it with -proxy)
 
 `town/` is the whole world and knows nothing of networks; `ws/` is the

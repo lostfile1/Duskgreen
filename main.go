@@ -174,7 +174,7 @@ func main() {
 	for _, ip := range lan() {
 		fmt.Printf("  On your network:    %s://%s:%s\n", scheme, ip, port)
 	}
-	fmt.Printf("\n  To become the host, go in, open You, and enter this code:  %s\n\n", t.HostCode)
+	fmt.Printf("\n  To become the host, go in, open You, choose Host, and enter this code:  %s\n\n", t.HostCode)
 
 	go func() {
 		<-ctx.Done()

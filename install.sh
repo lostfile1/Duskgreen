@@ -195,7 +195,7 @@ else
   echo "  On your network:    http://$(hostname -I 2>/dev/null | cut -d' ' -f1):$PORT"
   echo "  Voice, VR and notifications need https: run this again with --domain."
 fi
-[ -n "$CODE" ] && echo && echo "  Host code:  $CODE   (go in, open You, scroll to the end)"
+[ -n "$CODE" ] && echo && echo "  Host code:  $CODE   (go in, open You, choose Host)"
 echo
 echo "  See how it is doing:   systemctl status duskgreen"
 echo "  Read its log:          journalctl -u duskgreen -f"

@@ -120,12 +120,10 @@
 "Nearby": "À côté",
 "Town": "Village",
 "Close": "Fermer",
-"Now": "À faire",
 "People": "Gens",
 "Home": "Maison",
 "You": "Toi",
 "Chat": "Discussion",
-"Chat (Enter)": "Discussion (Entrée)",
 "Gestures": "Gestes",
 "Take a photo": "Prendre une photo",
 "Turn voice off": "Couper la voix",
@@ -1182,5 +1180,12 @@
 "took away the model of": "a retiré le modèle de",
 "That took too long. Choose the file again.": "C’était trop long. Choisissez à nouveau le fichier.",
 "The town could not keep the file.": "Le village n’a pas pu conserver le fichier.",
-"This town has no room left for models. The host can make some.": "Ce village n’a plus de place pour les modèles. L’hôte peut en libérer."
+"This town has no room left for models. The host can make some.": "Ce village n’a plus de place pour les modèles. L’hôte peut en libérer.",
+"Say something": "Dites quelque chose",
+"Explore": "Explorer",
+"To do": "À faire",
+"Places": "Lieux",
+"Yours and the town’s": "À vous et au village",
+"The building": "Le bâtiment",
+"Account": "Compte"
 }

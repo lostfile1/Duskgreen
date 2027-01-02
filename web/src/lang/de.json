@@ -120,12 +120,10 @@
 "Nearby": "In der Nähe",
 "Town": "Ort",
 "Close": "Schließen",
-"Now": "Jetzt",
 "People": "Leute",
 "Home": "Zuhause",
 "You": "Du",
 "Chat": "Chat",
-"Chat (Enter)": "Chat (Enter)",
 "Gestures": "Gesten",
 "Take a photo": "Foto machen",
 "Turn voice off": "Stimme ausschalten",
@@ -1182,5 +1180,12 @@
 "took away the model of": "hat das Modell entfernt von",
 "That took too long. Choose the file again.": "Das hat zu lange gedauert. Wähle die Datei noch einmal.",
 "The town could not keep the file.": "Der Ort konnte die Datei nicht behalten.",
-"This town has no room left for models. The host can make some.": "Dieser Ort hat keinen Platz mehr für Modelle. Der Gastgeber kann Platz schaffen."
+"This town has no room left for models. The host can make some.": "Dieser Ort hat keinen Platz mehr für Modelle. Der Gastgeber kann Platz schaffen.",
+"Say something": "Sag etwas",
+"Explore": "Entdecken",
+"To do": "Zu tun",
+"Places": "Orte",
+"Yours and the town’s": "Deins und das des Ortes",
+"The building": "Das Gebäude",
+"Account": "Konto"
 }

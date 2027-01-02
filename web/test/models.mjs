@@ -47,6 +47,13 @@ try {
   await send(p, { t: 'host', a: 'models', on: false }); ok('the host can switch own models off', await until(p, () => !duskgreen.me.av.skin && !duskgreen.sk.can()) && await unseen(q, 'Ada'));
   await S(p, () => duskgreen.open_you()); await sleep(400); ok('then nobody is offered one', await p.locator('#mf').count() === 0); await shut(p);
   await send(p, { t: 'host', a: 'models', on: true }); ok('and on again', await until(p, () => duskgreen.me.av.skin?.kind === 'vrm') && await seen(q, 'Ada'));
+  // the menus
+  const dockIs = id => S(q, id => document.querySelector(`#dock [data-id=${id}]`).click(), id), txt = () => q.textContent('#sheet'), tab = async n => { await q.locator('.tabs button').nth(n).click(); await sleep(250); };
+  ok('the dock has five places to go', await S(q, () => [...document.querySelectorAll('#dock button')].map(b => b.dataset.id).join()) === 'now,people,chat,home,you');
+  await dockIs('now'); await sleep(300); ok('Explore opens on things to do', /Go fishing/.test(await txt())); await tab(1); ok('then places', /The drawing wall/.test(await txt())); await tab(2); ok('then plans', /Plan something/.test(await txt()) && await S(q, () => document.querySelector('#dock [data-id=now]').classList.contains('on')));
+  await dockIs('chat'); await sleep(250); ok('Chat opens the message box and closes the panel', await S(q, () => !document.querySelector('#say').hidden && document.querySelector('#sheet').hidden && document.activeElement.id === 'msg')); await dockIs('chat'); ok('and closes it again', await S(q, () => document.querySelector('#say').hidden));
+  await dockIs('you'); await sleep(250); ok('You opens on your look', /Surprise me/.test(await txt())); await tab(1); ok('settings', await q.locator('#lg').count() === 1); await tab(2); ok('account', /Your key/.test(await txt()) && await q.locator('#yn').count() === 1); await tab(3); ok('host', await q.locator('#hc').count() === 1);
+  await dockIs('home'); await sleep(300); await q.click('#sheet >> text="Build"'); ok('Build works from anywhere', await until(q, () => !!duskgreen.build, null, 8000)); await q.keyboard.press('Escape'); await sleep(200);
   for (const P of [p, q]) ok('no errors in the page', !P.errs.length), P.errs.length && console.log([...new Set(P.errs)]);
 } catch (e) { failed++; console.error(e); } finally { await b.close(); town.kill(); }
 process.exit(failed ? 1 : 0);
