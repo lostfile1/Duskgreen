@@ -81,8 +81,9 @@ func (t *Town) model(c *Client, m *in) {
 			t.toast(c, "That file is too big. This town takes models up to %d MB.", t.ModelMax>>20)
 			return
 		}
-		if !c.bTown.take(now, 0.1, 4, 1) {
+		if !c.bTown.take(now, 0.2, 8, 1) {
 			t.toast(c, "Slow down a little.")
+			t.send(c, obj{"t": "model", "a": "set", "h": t.modelOf(c.P)}) // so the page shows what is really worn
 			return
 		}
 		if t.wanted == nil {
