@@ -320,7 +320,7 @@ func (t *Town) goTo(c *Client, m *in) {
 		}
 		t.toast(f, "%s came to find you.", c.P.Name)
 	case "pond":
-		c.x, c.z = -13.5, -24
+		c.x, c.z = -14.8, -24.4
 	case "site":
 		ok := false
 		for _, p := range projects {

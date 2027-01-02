@@ -249,10 +249,13 @@ function dock() { const badge = { now: S.news.length, people: S.friends.asks.len
 function dockOn() { for (const b of $('#dock').children) b.classList.toggle('on', b.dataset.id === 'chat' ? !$('#say').hidden : b.dataset.id === panelDock); }
 function tools() {
   $('#tools').replaceChildren(...[
+    h('button', { class: 'round' + (cam.first ? ' on' : ''), 'aria-label': cam.first ? T('See yourself from behind') : T('See through your own eyes'), title: T('Change the view (V)'), onclick: () => setView(!cam.first) }, icon('eye')),
     h('button', { class: 'round', 'aria-label': T('Gestures'), title: T('Gestures'), onclick: openEmotes }, icon('smile')),
     h('button', { class: 'round', 'aria-label': T('Take a photo'), title: T('Take a photo'), onclick: soc.photo }, icon('camera')),
     DEMO ? null : h('button', { class: 'round' + (voice.on ? ' on' : ''), 'aria-label': voice.on ? T('Turn voice off') : T('Turn voice on'), title: T('Voice'), onclick: toggleVoice }, icon('mic'))].filter(Boolean));
 }
+function setView(first) { cam.first = first; store.set('first', first ? '1' : null); if (!first) cam.pitch = Math.max(-.25, cam.pitch); tools(); toast(first ? T('You see through your own eyes.') : T('You see yourself from behind.')); }
+cam.first = store.get('first') === '1';
 async function toggleVoice() {
   if (voice.on) { voice.stop(); net.send({ t: 'hear', on: false }); toast(T('Voice is off. Nobody hears you, and you hear nobody.')); return tools(); }
   try { await voice.start(b => net.up && net.raw(b)); net.send({ t: 'hear', on: true }); toast(S.capts ? T('Voice is on. People close to you can hear you. This town also writes captions for those who need them; nothing is kept.') : T('Voice is on. People close to you can hear you.')); } catch (e) { toast(e.name === 'NotAllowedError' ? T('The browser did not allow the microphone.') : e.message); }
@@ -688,7 +691,7 @@ view.onpointermove = e => {
   if (t.stick) { let x = t.x - t.x0, y = t.y - t.y0; const l = Math.hypot(x, y); if (l < 8 && $('#stick').hidden) return; const m = Math.min(1, 54 / (l || 1)); x *= m; y *= m; stick.x = x / 54; stick.y = y / 54; const s = $('#stick'); s.hidden = false; s.style.left = t.x0 + 'px'; s.style.top = t.y0 + 'px'; s.firstChild.style.transform = `translate(${x}px,${y}px)`; return; }
   const look_ = [...touches.values()].filter(t => !t.stick);
   if (look_.length === 2) { const d = Math.hypot(look_[0].x - look_[1].x, look_[0].y - look_[1].y); if (t.pd) cam.dist = clampD(cam.dist * t.pd / d); look_.forEach(q => q.pd = d); return; }
-  cam.yaw -= dx * .0062; cam.pitch = Math.max(-.25, Math.min(1.35, cam.pitch + dy * .005)); cam.face = false;
+  cam.yaw -= dx * .0062; cam.pitch = Math.max(cam.first ? -1.25 : -.25, Math.min(cam.first ? 1.25 : 1.35, cam.pitch + dy * .005)); cam.face = false;
 };
 const clampD = d => Math.max(2.2, Math.min(build_ ? 24 : 15, d));
 const up_ = e => {
@@ -706,7 +709,7 @@ addEventListener('keydown', e => {
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) { if (build_ && (e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); build_.back(); } return; }
   if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return;
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); keys.add(e.code); if (e.repeat) return;
-  if (e.code === 'Enter') { e.preventDefault(); openChat(); } if (e.code === 'KeyE' && !build_) act?.f();
+  if (e.code === 'Enter') { e.preventDefault(); openChat(); } if (e.code === 'KeyE' && !build_) act?.f(); if (e.code === 'KeyV' && !e.repeat) setView(!cam.first);
   if (e.code === 'KeyB' && !build_) startBuild(); else if (build_) { if (e.code === 'KeyR') { if (build_.sel) build_.edit(q => q[5] = (q[5] + 1) % 4); else { build_.rot = (build_.rot + 1) % 4; build_.pos(); } } if (e.code === 'Delete' || e.code === 'KeyX') build_.del(); if (e.code === 'KeyF' && build_.at) { build_.at[1]++; build_.lift = build_.at[1] / 4; build_.pos(); } if (e.code === 'KeyV' && build_.at) { build_.at[1] = Math.max(0, build_.at[1] - 1); build_.lift = build_.at[1] / 4; build_.pos(); } }
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); stick.x = stick.y = 0; touches.clear(); $('#stick').hidden = true; });
@@ -740,7 +743,7 @@ function tick(t) {
   if (S.in) { move(dt); report(t); } else if (!reduced) cam.yaw += dt * .05;
   me.av.g.position.set(me.x, me.y, me.z); me.av.g.rotation.y = me.yaw; me.av.step(dt, me.an);
   for (const p of S.people.values()) { if (!p.av) continue; const k = Math.min(1, dt * 11); p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; p.z += (p.tz - p.z) * k; p.av.g.position.set(p.x, p.y, p.z); turn(p.av.g.rotation, p.tyaw, dt); p.av.step(dt, p.an);
-    const d = Math.hypot(p.x - me.x, p.z - me.z); const cd = vr ? 9 : Math.hypot(p.x - W.cam.position.x, p.y + 1 - W.cam.position.y, p.z - W.cam.position.z); p.av.g.visible = d > .7 && cd > 2.4; /* nobody can stand in your face, or the camera's */ p.tag.visible = d < 30 && cd > 4 && !soc.hidTag(p); p.tag.position.set(p.x, p.y + p.av.h + .34, p.z); const sp = performance.now() - (p.talk || -9e9) < 300; if (sp !== p.sp) { p.sp = sp; p.tag.material.color.set(sp ? '#ffd27a' : '#fff'); } if (p.bub) bub(p); voice.on && voice.place(p.id, p.x, p.y + 1.5, p.z); }
+    const d = Math.hypot(p.x - me.x, p.z - me.z); const cd = vr ? 9 : Math.hypot(p.x - W.cam.position.x, p.y + 1 - W.cam.position.y, p.z - W.cam.position.z); p.av.g.visible = d > .7 && cd > (cam.fp ? .5 : 2.4); /* nobody can stand in your face, or the camera's */ p.tag.visible = d < 30 && cd > (cam.fp ? 1.2 : 4) && !soc.hidTag(p); p.tag.position.set(p.x, p.y + p.av.h + .34, p.z); const sp = performance.now() - (p.talk || -9e9) < 300; if (sp !== p.sp) { p.sp = sp; p.tag.material.color.set(sp ? '#ffd27a' : '#fff'); } if (p.bub) bub(p); voice.on && voice.place(p.id, p.x, p.y + 1.5, p.z); }
   if (me.bub) bub(me); if (S.in) { soc.step(t); pl.step(t); } sh.step(dt); wx.step(dt, W.r_ > 2.4);
   stepEchoes(dt, t / 1000); if (ghostRun) follow(ghostRun.av, ghostRun.p, .2, (performance.now() - ghostRun.at) / 1000, dt);
   W.ball.position.lerp(W.ballTo, Math.min(1, dt * 12)); W.ball.rotation.z -= (W.ballTo.x - W.ball.position.x) * 2; W.ball.rotation.x += (W.ballTo.z - W.ball.position.z) * 2;
@@ -749,9 +752,13 @@ function tick(t) {
   if (vr) stepVR(dt); else {
   let yaw = cam.yaw, pitch = cam.pitch, dist = cam.dist; const panelUp = cam.face && (panel === 'you' || panel === 'shop'); if (panelUp) { yaw = me.yaw; pitch = .1; dist = innerWidth < 700 ? 4.6 : 3.6; } else cam.face = false;
   if (panelUp !== cam.wasUp) { cam.wasUp = panelUp; cam.syaw = undefined; } cam.d += (dist - cam.d) * Math.min(1, dt * 9);
-  const cy = me.y + 1.45, cp = Math.cos(pitch); W.cam.position.set(me.x + Math.sin(yaw) * cp * cam.d, Math.max(.25, cy + Math.sin(pitch) * cam.d), me.z + Math.cos(yaw) * cp * cam.d); tmp.set(me.x, cy, me.z);
+  const cy = me.y + 1.45, cp = Math.cos(pitch), fp = cam.fp = !!cam.first && !panelUp && !build_ && S.in; me.av.g.visible = !(fp && me.av.skin); me.av.first(fp); // your own arms, legs and rod stay in view; a model of your own is hidden whole
+  if (fp) { // through your own eyes: the camera sits where the head is, and the body turns with it
+    const ey = me.y + (me.an === 4 ? 1.02 : me.an === 6 ? .4 : 1.46) * me.av.h / 1.8, sx = Math.sin(yaw), cz = Math.cos(yaw); if (!me.sit && me.pose !== 7) me.yaw = yaw + Math.PI;
+    W.cam.position.set(me.x - sx * .1, ey, me.z - cz * .1); tmp.set(me.x - sx * cp * 4, ey - Math.sin(pitch) * 4, me.z - cz * cp * 4);
+  } else { W.cam.position.set(me.x + Math.sin(yaw) * cp * cam.d, Math.max(.25, cy + Math.sin(pitch) * cam.d), me.z + Math.cos(yaw) * cp * cam.d); tmp.set(me.x, cy, me.z); }
   const mob = innerWidth < 700; W.cam.lookAt(tmp); const shift = !sheet.hidden || build_; W.cam.setViewOffset(innerWidth, innerHeight, shift && !mob && !build_ ? 190 : 0, build_ ? innerHeight * .1 : shift && mob ? Math.max(0, innerHeight / 2 - (64 + sheet.offsetTop) / 2) : S.in ? 0 : innerHeight * (mob ? .12 : .08), innerWidth, innerHeight);
-  W.cam.updateMatrixWorld(); tmp.set(me.x, me.y + 1, me.z).applyMatrix4(W.cam.matrixWorldInverse); const under = S.in && roofAt(me.x, me.y, me.z); W.r_ = (W.r_ || 1.2) + ((under ? 4.6 : 1.15) - (W.r_ || 1.2)) * Math.min(1, dt * 6); W.hole.value.set(tmp.x, tmp.y, Math.min(-.5, tmp.z), W.r_); }
+  W.cam.updateMatrixWorld(); tmp.set(me.x, me.y + 1, me.z).applyMatrix4(W.cam.matrixWorldInverse); const under = S.in && roofAt(me.x, me.y, me.z); W.r_ = (W.r_ || 1.2) + ((under ? 4.6 : 1.15) - (W.r_ || 1.2)) * Math.min(1, dt * 6); W.hole.value.set(tmp.x, tmp.y, Math.min(-.5, tmp.z), fp ? 1e-4 : W.r_); }
   if (t > slow) { slow = t + 200; if (S.in) { near(); prompt_(); W.signs(me.x, me.z); W.screens(me.x, me.z); for (const [k, o] of csays) if (performance.now() > o.t) { o.b.drop(); csays.delete(k); } music(); if (voice.on) voice.ears(me.x, me.y + 1.5, me.z, cam.yaw); } }
   if (W.dirty && t > (W.next || 0)) { W.next = t + 120; W.rebuild(); }
   if (panel === 'music' && seq) { const m = tune(mus.id), s = m?.on ? Math.floor(net.now() / (15000 / m.bpm)) % 16 : -1; if (s !== lastStep) { lastStep = s; for (const b of seq.children) b.classList.toggle('t', +b.dataset.s === s); } }
@@ -770,4 +777,4 @@ function music() {
 if (store.get('vol') !== null) snd.volume(store.get('vol') / 100);
 document.fonts?.load('700 30px Overpass').finally(() => { W.board(T('What brings you here?')); W.r.setAnimationLoop(tick); if (travelling && /^https?:\/\//.test(travelling)) { travel(travelling); } net.open(); });
 navigator.xr?.isSessionSupported?.('immersive-vr').then(y => S.vr = y).catch(() => {});
-window.duskgreen = { soc, pl, sk, sh, gd, wx, open_you: t => openYou(t || 'look'), open_home: () => openHome(), lang, missing: () => [...missing], setLang: useLang, S, W, me, cam, net, keys, get build() { return build_; }, KINDS }; // for the curious, and the tests
+window.duskgreen = { soc, pl, sk, sh, gd, wx, setView, open_you: t => openYou(t || 'look'), open_home: () => openHome(), lang, missing: () => [...missing], setLang: useLang, S, W, me, cam, net, keys, get build() { return build_; }, KINDS }; // for the curious, and the tests

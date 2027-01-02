@@ -75,7 +75,8 @@ function parts(l, worn = []) {
   return [head, body, arm, leg, held];
 }
 
-const ROD = build([['b', 0, -.5, .55, .035, .035, 2.1, '#6b4630', 0, -.95], ['b', 0, -.52, 0, .05, .16, .05, '#2f3440']]);
+// The rod lives in the right arm's own space. With that arm held out (see an === 7 below) it leaves the hand and points forward and up over the water.
+const ROD = build([['b', 0, -1.04, .72, .035, .035, 2.1, '#6b4630', 0, .64], ['b', 0, -.5, 0, .05, .05, .24, '#2f3440', 0, .64], ['c', 0, -.58, .1, .09, .05, .09, '#2f3440', 0, 0, 1.5708]]), TIP = [0, -1.66, 1.56];
 export class Avatar {
   constructor(look, mat, worn = []) { this.g = new THREE.Group(); this.mat = mat; this.t = Math.random() * 9; this.worn = worn; this.setLook(look); this.emo = -1; this.emoT = 0; }
   setWear(worn) { this.worn = worn || []; this.setLook(this.look); }
@@ -99,9 +100,13 @@ export class Avatar {
   cover() { this.own.forEach(m => m.visible = false); this.g.scale.setScalar(1); this.skin.setHeight(1.8 * this.s0); this.h = this.skin.h; }
   unwear() { if (!this.skin) return; this.skin.dispose(); this.skin = null; this.own.forEach(m => m.visible = true); this.g.scale.setScalar(this.s0); this.h = 1.8 * this.s0; }
   emote(v) { this.emo = v; this.emoT = 2.4; }
+  // seen through its own eyes, an avatar has no head in the way
+  first(on) { const v = !on && !this.skin; if (this.head.visible !== v) this.head.visible = v; }
+  // where the tip of the rod is in the world, for the line that hangs from it
+  rodTip(v) { this.g.updateMatrixWorld(true); return this.rod.localToWorld(v.set(...TIP)); }
   // an: 0 idle 1 walk 2 run 3 air 4 sit 5 dance 6 lie down 7 fishing
   step(dt, an) {
-    const s = this; s.t += dt * (an === 2 ? 12 : an === 1 ? 8 : an === 5 ? 7 : 2);
+    const s = this; s.t += dt * (an === 2 ? 12 : an === 1 ? 8 : an === 5 ? 7 : an === 7 && s.bite ? 5 : 2);
     const w = Math.sin(s.t), amp = an === 2 ? 1 : an === 1 ? .55 : 0, k = Math.min(1, dt * 14);
     let aL = -w * amp, aR = w * amp, lL = w * amp, lR = -w * amp, y = 0, tilt = an === 2 ? .14 : 0, hx = 0, hz = 0, aLz = -.08, aRz = .08, lean = 0, turn = 0;
     if (an === 0) { y = w * .008; hx = w * .02; }
@@ -110,7 +115,10 @@ export class Avatar {
     if (an === 4) { y = -.44; lL = lR = -1.5; aL = aR = -.5; }
     if (an === 5) { y = Math.abs(w) * .1; aL = -1.8 + w * .7; aR = -1.8 - w * .7; hz = w * .18; turn = Math.sin(s.t / 2) * .5; lL = w * .35; lR = -w * .35; }
     if (an === 6) { lean = -1.5; y = .25; }
-    if (an === 7) { aR = -1.25 + w * .03; aL = -.2; y = w * .006; } if (s.rod.visible !== (an === 7 && !s.skin)) s.rod.visible = an === 7 && !s.skin; if (s.held) s.held.visible = an !== 7;
+    if (an === 7) { // fishing: a flick to cast, then a still rod that dips and shakes on a bite
+      if (s.was !== 7) s.castT = .5; s.castT = Math.max(0, (s.castT || 0) - dt); const c = s.castT / .5;
+      aR = -1.25 - c * c * 1.5 + (s.bite ? .22 + Math.sin(s.t * 9) * .07 : w * .025); aL = -.45 + (s.bite ? .1 : 0); aLz = -.18; tilt = s.bite ? .1 : .03; y = w * .006; hx = .08;
+    } s.was = an; if (s.rod.visible !== (an === 7 && !s.skin)) s.rod.visible = an === 7 && !s.skin; if (s.held) s.held.visible = an !== 7;
     if (s.emoT > 0) {
       s.emoT -= dt; const f = Math.sin(s.emoT * 14);
       if (s.emo === 0) { aRz = 2.6 + f * .3; aR = 0; }

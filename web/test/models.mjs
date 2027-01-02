@@ -68,6 +68,15 @@ try {
   await q.locator('.tabs button').nth(1).click(); await sleep(200); await q.click('#sheet li:has-text("Fox") >> text="Try"'); ok('a pet can be tried', await until(q, () => duskgreen.sh.pets.get('me')?.kind === 'fox')); await shut(q); ok('and goes back when the shop closes', await until(q, () => !duskgreen.sh.pets.get('me')));
   await S(q, () => duskgreen.wx.force(3, 'snow')); ok('winter comes with snow', await until(q, () => duskgreen.wx.now.join() === 'winter,snow' && duskgreen.W.ground.material.color.getHexString() === 'cfdadd'));
   await S(q, () => duskgreen.wx.show(false)); ok('and anyone can switch the weather off', await until(q, () => duskgreen.wx.now[1] === '' && duskgreen.W.ground.material.color.getHexString() === '5d8a5a')); await S(q, () => { duskgreen.wx.show(true); duskgreen.wx.force(); });
+  // through your own eyes, and a fishing rod that points at the water
+  await S(q, () => duskgreen.setView(true)); await sleep(400);
+  ok('first person puts the camera in the head', await S(q, () => { const c = duskgreen.W.cam.position, m = duskgreen.me; return Math.hypot(c.x - m.x, c.z - m.z) < .3 && c.y - m.y > 1 && c.y - m.y < 1.8 && !m.av.head.visible && m.av.g.visible; }));
+  await q.keyboard.press('v'); await sleep(400); ok('and V goes back to seeing yourself', await S(q, () => { const c = duskgreen.W.cam.position, m = duskgreen.me; return Math.hypot(c.x - m.x, c.z - m.z) > 2 && m.av.head.visible && !duskgreen.cam.first; }));
+  await send(q, { t: 'go', k: 'pond' }); ok('the pond is within reach on arriving', await until(q, () => /Cast a line/.test(document.querySelector('#prompt').textContent)));
+  await q.click('#prompt'); await sleep(1500);
+  ok('the rod is held out over the water, with a line to the float', await S(q, () => { const m = duskgreen.me, V = duskgreen.W.cam.position.constructor, tip = m.av.rodTip(new V()), fx = Math.sin(m.yaw), fz = Math.cos(m.yaw), ahead = (tip.x - m.x) * fx + (tip.z - m.z) * fz, hand = m.av.armR.localToWorld(new V(0, -.5, 0)); return ahead > 1.2 && tip.y - m.y > 1.3 && tip.y - m.y < 3 && tip.y > hand.y && m.av.rod.visible; }));
+  ok('others see the line too', await until(p, () => { const b = [...duskgreen.S.people.values()].find(x => x.n === 'Ben'); return b?.an === 7 && b.av?.rod.visible; }));
+  await q.keyboard.press('e'); await send(q, { t: 'go', k: '' }); await sleep(500);
   // the menus
   const dockIs = id => S(q, id => document.querySelector(`#dock [data-id=${id}]`).click(), id), txt = () => q.textContent('#sheet'), tab = async n => { await q.locator('.tabs button').nth(n).click(); await sleep(250); };
   ok('the dock has five places to go', await S(q, () => [...document.querySelectorAll('#dock button')].map(b => b.dataset.id).join()) === 'now,people,chat,home,you');

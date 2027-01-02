@@ -1260,5 +1260,10 @@
 "That model’s pictures are compressed in a way this town cannot open. Save it without Basis (KTX2) textures.": "Las imágenes de ese modelo están comprimidas de una forma que este pueblo no puede abrir. Guárdalo sin texturas Basis (KTX2).",
 "That one comes from the shop.": "Ese viene de la tienda.",
 "A report is waiting in {0}": "Hay un aviso esperando en {0}",
-"{0} reported {1}": "{0} avisó sobre {1}"
+"{0} reported {1}": "{0} avisó sobre {1}",
+"See yourself from behind": "Verte desde atrás",
+"See through your own eyes": "Ver con tus propios ojos",
+"Change the view (V)": "Cambiar la vista (V)",
+"You see through your own eyes.": "Ves con tus propios ojos.",
+"You see yourself from behind.": "Te ves desde atrás."
 }

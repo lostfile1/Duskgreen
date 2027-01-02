@@ -40,11 +40,20 @@ export function places(X) {
   const wade = (x, z) => inPond(x, z, -.25) && !(x > -19.95 && Math.abs(z + 25) < .8);
   const bob = new THREE.Mesh(new THREE.SphereGeometry(.11, 8, 6), new THREE.MeshBasicMaterial({ color: '#e0483e' })); bob.visible = false; W.scene.add(bob);
   let fs = null; // 'wait' or 'bite' while a line is out
+  // Everyone who is fishing gets a line from the tip of the rod to a float on the water, so it is plain what they are doing.
+  const lines = new Map(), tipV = new THREE.Vector3(), lineMat = new THREE.LineBasicMaterial({ color: '#f4f1ea', transparent: true, opacity: .8 }), floatGeo = new THREE.SphereGeometry(.09, 8, 6), floatMat = new THREE.MeshBasicMaterial({ color: '#e0483e' });
+  const spot = (x, z) => { const d = Math.hypot(PX - x, PZ - z), k = Math.min(1, 2.6 / d); let fx = x + (PX - x) * k, fz = z + (PZ - z) * k; if (!inPond(fx, fz, -.4)) { fx = PX + (x - PX) * .72; fz = PZ + (z - PZ) * .72; } return [fx, fz]; };
+  function lineFor(key, av, fx, fy, fz, own) {
+    let l = lines.get(key); if (!av) { if (l) { l.line.removeFromParent(); l.line.geometry.dispose(); l.ball?.removeFromParent(); lines.delete(key); } return; }
+    if (!l) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(27), 3)); l = { line: new THREE.Line(g, lineMat), ball: own ? null : new THREE.Mesh(floatGeo, floatMat) }; l.line.frustumCulled = false; W.scene.add(l.line); if (l.ball) W.scene.add(l.ball); lines.set(key, l); }
+    const a = av.skin ? tipV.set(av.g.position.x + Math.sin(av.g.rotation.y) * .6, av.g.position.y + av.h * .62, av.g.position.z + Math.cos(av.g.rotation.y) * .6) : av.rodTip(tipV), P = l.line.geometry.attributes.position, sag = av.bite ? 0 : .35;
+    for (let i = 0; i < 9; i++) { const u = i / 8; P.setXYZ(i, a.x + (fx - a.x) * u, a.y + (fy - a.y) * u - Math.sin(u * Math.PI) * sag * (1 - u * .5), a.z + (fz - a.z) * u); } P.needsUpdate = true; if (l.ball) l.ball.position.set(fx, fy, fz);
+  }
   const fname = k => T(FISH[k][0]), low = s => lang.id === 'de' ? s : s.toLowerCase();
   function cast() {
     if (X.gameOn()) return toast(T('Not in the middle of a game.'));
     me.sit = null; me.pose = 7; me.yaw = Math.atan2(PX - me.x, PZ - me.z); fs = 'wait'; send({ t: 'fish', a: 'cast' });
-    const d = Math.hypot(PX - me.x, PZ - me.z), k = Math.min(1, 2.6 / d); let x = me.x + (PX - me.x) * k, z = me.z + (PZ - me.z) * k; if (!inPond(x, z, -.4)) { x = PX + (me.x - PX) * .72; z = PZ + (me.z - PZ) * .72; } bob.position.set(x, .1, z); bob.visible = true; snd.blip('place');
+    const [x, z] = spot(me.x, me.z); bob.position.set(x, .1, z); bob.visible = true; snd.blip('place');
   }
   function reel() { fs = null; bob.visible = false; if (me.pose === 7) me.pose = 0; X.prompt(); }
   function got(m) {
@@ -174,6 +183,9 @@ export function places(X) {
   function step(t) {
     if (fs && me.pose !== 7) { send({ t: 'fish', a: 'stop' }); reel(); }
     if (bob.visible) bob.position.y = fs === 'bite' ? .02 + Math.sin(t / 50) * .05 : .1 + Math.sin(t / 400) * .025;
+    me.av.bite = fs === 'bite'; lineFor('me', bob.visible ? me.av : null, bob.position.x, bob.position.y, bob.position.z, true);
+    for (const p of S.people.values()) { if (p.id === S.id) continue; const on = p.av && p.an === 7 && p.av.g.visible; if (on) { const [fx, fz] = spot(p.x, p.z); lineFor(p.id, p.av, fx, .1 + Math.sin(t / 400 + p.id) * .025, fz); } else if (lines.has(p.id)) lineFor(p.id, null); }
+    if (lines.size > S.people.size) for (const k of lines.keys()) if (k !== 'me' && !S.people.has(k)) lineFor(k, null);
     for (const f of anim) f(t);
     if (hands.length) { const d = new Date(net.now()), m = d.getMinutes(), hr = d.getHours(); if (m !== step.m) { step.m = m; const a = [(hr % 12 + m / 60) / 12 * 6.283, m / 60 * 6.283]; hands.forEach(([pv, ax], i) => { if (ax === 'z') pv.rotation.z = -a[i % 2]; else pv.rotation.x = a[i % 2]; }); } if (hr !== hour) { if (hour >= 0 && dist(13, -24) < 80) snd.blip('bell'); hour = hr; } }
     if (snd.voice.on && made.has('stage')) for (const p of S.people.values()) if (p.av) snd.voice.far(p.id, onStage(p));
