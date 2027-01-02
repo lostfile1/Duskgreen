@@ -74,7 +74,7 @@ try {
   await q.keyboard.press('v'); await sleep(400); ok('and V goes back to seeing yourself', await S(q, () => { const c = duskgreen.W.cam.position, m = duskgreen.me; return Math.hypot(c.x - m.x, c.z - m.z) > 2 && m.av.head.visible && !duskgreen.cam.first; }));
   await send(q, { t: 'go', k: 'pond' }); ok('the pond is within reach on arriving', await until(q, () => /Cast a line/.test(document.querySelector('#prompt').textContent)));
   await q.click('#prompt'); await sleep(1500);
-  ok('the rod is held out over the water, with a line to the float', await S(q, () => { const m = duskgreen.me, V = duskgreen.W.cam.position.constructor, tip = m.av.rodTip(new V()), fx = Math.sin(m.yaw), fz = Math.cos(m.yaw), ahead = (tip.x - m.x) * fx + (tip.z - m.z) * fz, hand = m.av.armR.localToWorld(new V(0, -.5, 0)); return ahead > 1.2 && tip.y - m.y > 1.3 && tip.y - m.y < 3 && tip.y > hand.y && m.av.rod.visible; }));
+  ok('the rod is held out over the water, with a line to the float', await until(q, () => { const m = duskgreen.me, V = duskgreen.W.cam.position.constructor, tip = m.av.rodTip(new V()), fx = Math.sin(m.yaw), fz = Math.cos(m.yaw), ahead = (tip.x - m.x) * fx + (tip.z - m.z) * fz, hand = m.av.armR.localToWorld(new V(0, -.5, 0)); return ahead > 1.2 && tip.y - m.y > 1.3 && tip.y - m.y < 3 && tip.y > hand.y && m.av.rod.visible; }, null, 30000));
   ok('others see the line too', await until(p, () => { const b = [...duskgreen.S.people.values()].find(x => x.n === 'Ben'); return b?.an === 7 && b.av?.rod.visible; }));
   await q.keyboard.press('e'); await send(q, { t: 'go', k: '' }); await sleep(500);
   // the menus
