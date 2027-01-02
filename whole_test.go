@@ -215,6 +215,53 @@ func TestWholeProgram(t *testing.T) {
 	if fs, _ := filepath.Glob(filepath.Join(data, "backups", "*.tar.gz")); len(fs) == 0 {
 		t.Fatal("no backup was made")
 	}
+	// a model of one's own: asked for, sent, checked, kept, served
+	file := glb(triangle, 36)
+	post := func(token string, body []byte) int {
+		r, err := http.Post("http://127.0.0.1:"+p.port+"/model?t="+token, "application/octet-stream", bytes.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		return r.StatusCode
+	}
+	want := func() string {
+		v.send(1, []byte(fmt.Sprintf(`{"t":"model","a":"want","h":"%s","v":%d}`, modelName(file), len(file))))
+		for {
+			if m := v.until(t, "model"); m["a"] == "send" {
+				return m["k"].(string)
+			}
+		}
+	}
+	if c := post("made-up", file); c != 403 {
+		t.Fatal("an upload nobody asked for got", c)
+	}
+	other := bytes.Clone(file)
+	other[len(other)-1] = 1
+	if c := post(want(), other); c < 400 {
+		t.Fatal("a file that is not the one named got", c)
+	}
+	k := want()
+	if c := post(k, file); c != 204 {
+		t.Fatal("upload", c)
+	}
+	if c := post(k, file); c != 403 {
+		t.Fatal("a token worked twice", c)
+	}
+	for {
+		if m := v.until(t, "model"); m["a"] == "set" {
+			if m["h"] != modelName(file) {
+				t.Fatal("wearing", m["h"])
+			}
+			break
+		}
+	}
+	if got := get("/model/" + modelName(file)); got != string(file) {
+		t.Fatal("the model came back different")
+	}
+	if r, _ := http.Get("http://127.0.0.1:" + p.port + "/model/" + strings.Repeat("0", 64)); r.StatusCode != 404 {
+		t.Fatal("a model nobody has:", r.Status)
+	}
 	if runtime.GOOS != "windows" { // Windows has no polite way to ask from here
 		v.send(1, []byte(`{"t":"claim","v":1}`))
 		p.cmd.Process.Signal(os.Interrupt)

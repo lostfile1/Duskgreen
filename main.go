@@ -77,6 +77,8 @@ func main() {
 	max := flag.Int("max", 500, "most people here at once")
 	listLan := flag.Bool("list-lan", false, "let the list of towns include private addresses (for trying it at home)")
 	capts := flag.String("captions", "", "speech program for live captions, such as whisper.cpp's server at http://127.0.0.1:8080/inference")
+	modelMB := flag.Int("model-mb", 16, "biggest model a person may bring, in megabytes; 0 turns own models off")
+	modelSpace := flag.Int("model-space-mb", 2048, "room for everybody's models together, in megabytes")
 	ver := flag.Bool("version", false, "print the version")
 	flag.Parse()
 	if *ver {
@@ -146,6 +148,11 @@ func main() {
 	mux.HandleFunc("/ws", s.socket)
 	mux.HandleFunc("/status", s.status)
 	mux.HandleFunc("/towns", s.townList)
+	if *modelMB > 0 {
+		if err := s.models(ctx, mux, filepath.Join(*data, "models"), *modelMB, *modelSpace); err != nil {
+			log.Fatal(err)
+		}
+	}
 	mux.HandleFunc("/", s.file)
 	hs := &http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 16 << 10,
 		ErrorLog: log.New(quiet{}, "", 0)}
@@ -263,7 +270,7 @@ func (s *server) file(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Permissions-Policy", "camera=(), geolocation=(), microphone=(self)")
-	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ws: wss:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
+	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ws: wss: blob: data:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
 	h.Set("Cache-Control", "no-cache")
 	if p == "index.html" || p == "app.webmanifest" { // the town's own name in the title, link previews and home screen
 		name := html.EscapeString(s.name.Load().(string))

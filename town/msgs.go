@@ -109,6 +109,7 @@ func init() {
 		"hist":    (*Town).hist,
 		"log":     (*Town).logView,
 		"styles":  (*Town).styles,
+		"model":   (*Town).model,
 		"stats":   (*Town).statsView,
 		"proj":    (*Town).project,
 		"fish":    (*Town).fish,
@@ -353,7 +354,7 @@ func (t *Town) claim(c *Client, m *in) {
 	if c.P.Home != 0 {
 		return
 	}
-	if m.V < 0 || m.V >= Styles {
+	if m.V < -1 || m.V >= Styles {
 		m.V = 0
 	}
 	h := t.newHome(m.V, clean(c.P.Name+"'s place", 40))
@@ -563,7 +564,7 @@ func (t *Town) homeSet(c *Client, m *in) {
 			h.Name = n
 		}
 	case "style":
-		if m.V < 0 || m.V >= Styles || !c.bTown.take(t.Now(), 0.25, 4, 1) {
+		if m.V < -1 || m.V >= Styles || !c.bTown.take(t.Now(), 0.25, 4, 1) {
 			return
 		}
 		t.restyle(h, m.V)
@@ -1127,7 +1128,7 @@ func (t *Town) inClub(c *Client, place int) bool {
 func (t *Town) staff() {
 	for _, o := range t.clients {
 		if o.P.Role != "" {
-			t.send(o, obj{"t": "staff", "reports": t.St.Reports, "bans": t.St.Bans, "invite": t.St.Invite, "role": o.P.Role, "list": t.listState(), "noscripts": t.St.NoScripts})
+			t.send(o, obj{"t": "staff", "reports": t.St.Reports, "bans": t.St.Bans, "invite": t.St.Invite, "role": o.P.Role, "list": t.listState(), "noscripts": t.St.NoScripts, "nomodels": t.St.NoModels, "models": t.ModelMax > 0 && t.HasModel != nil})
 		}
 	}
 }
@@ -1322,7 +1323,7 @@ func (t *Town) host(c *Client, m *in) {
 		who = p.Name
 	}
 	if what := map[string]string{"mute": "muted", "kick": "sent out", "ban": "banned", "unban": "unbanned", "clean": "cleared the marks of", "wipe": "wiped the wall", "undo": "took back all building by",
-		"role": "changed the role of", "name": "renamed the town", "rules": "changed the rules", "invite": "changed the invite code", "gate": "opened a gate", "ungate": "closed a gate", "scripts": "switched computers on or off", "list": "changed the listing", "public": "opened a public building", "unpublic": "closed a public building", "project": "chose what the town builds next"}[m.A]; what != "" {
+		"role": "changed the role of", "name": "renamed the town", "rules": "changed the rules", "invite": "changed the invite code", "gate": "opened a gate", "ungate": "closed a gate", "scripts": "switched computers on or off", "list": "changed the listing", "public": "opened a public building", "unpublic": "closed a public building", "project": "chose what the town builds next", "models": "switched own models on or off", "unmodel": "took away the model of"}[m.A]; what != "" {
 		t.logAct2(c, what, who, m.H)
 	}
 	switch m.A {
@@ -1335,6 +1336,8 @@ func (t *Town) host(c *Client, m *in) {
 		if o != nil && m.V > 0 {
 			t.toast(o, "The host muted you for %d minutes.", m.V)
 		}
+	case "unmodel":
+		t.dropModel(m.H)
 	case "kick":
 		if o != nil {
 			o.peer.Kick("The host asked you to leave.")
@@ -1378,7 +1381,7 @@ func (t *Town) host(c *Client, m *in) {
 				break
 			}
 		}
-	case "role", "name", "rules", "invite", "gate", "ungate", "scripts", "list", "meet", "hide", "showlist", "public", "unpublic", "project":
+	case "role", "name", "rules", "invite", "gate", "ungate", "scripts", "list", "meet", "hide", "showlist", "public", "unpublic", "project", "models":
 		if c.P.Role != "host" {
 			t.toast(c, "Only the host can do that.")
 			return
@@ -1393,7 +1396,7 @@ func (t *Town) host(c *Client, m *in) {
 				t.toast(c, "A town can have %d public buildings.", maxPublic)
 				return
 			}
-			h := t.newHome(max(0, min(m.V, Styles-1)), name)
+			h := t.newHome(max(-1, min(m.V, Styles-1)), name)
 			h.Owner, h.Public = "public", true
 			if len(t.Homes) > MaxHomes || !t.place(h) {
 				t.toast(c, "Every lot is taken. The host can wake one up by asking around.")
@@ -1409,6 +1412,14 @@ func (t *Town) host(c *Client, m *in) {
 			if t.proj(m.K) != nil && !t.built(m.K) {
 				t.St.Cur = m.K
 				t.projChanged()
+			}
+		case "models":
+			t.St.NoModels = !m.On
+			for _, o := range t.clients { // everyone is drawn again, with or without
+				f := t.face(o)
+				f["t"] = "join"
+				t.castAs(o, f)
+				t.send(o, obj{"t": "model", "a": "set", "h": t.modelOf(o.P), "max": t.modelLimit()})
 			}
 		case "scripts":
 			t.St.NoScripts = !m.On
@@ -1473,5 +1484,5 @@ func (t *Town) roleChanged(c *Client) {
 	f := t.face(c)
 	f["t"] = "join"
 	t.castAs(c, f)
-	t.send(c, obj{"t": "staff", "reports": t.St.Reports, "bans": t.St.Bans, "invite": t.St.Invite, "role": c.P.Role, "list": t.listState(), "noscripts": t.St.NoScripts})
+	t.send(c, obj{"t": "staff", "reports": t.St.Reports, "bans": t.St.Bans, "invite": t.St.Invite, "role": c.P.Role, "list": t.listState(), "noscripts": t.St.NoScripts, "nomodels": t.St.NoModels, "models": t.ModelMax > 0 && t.HasModel != nil})
 }

@@ -90,9 +90,10 @@ type Person struct {
 	Subs      []Sub           `json:"subs,omitempty"`    // browsers that asked to be told things
 	Quiet     int             `json:"quiet,omitempty"`   // bits: 1 friends, 2 plans, 4 messages are off
 	Trace     bool            `json:"trace,omitempty"`
-	Came      string          `json:"came,omitempty"` // the last day this visit was counted
-	Back      bool            `json:"back,omitempty"` // has come again after the first day
-	Fish      map[int][2]int  `json:"fish,omitempty"` // kind: how many, biggest   // left something behind, so keep
+	Came      string          `json:"came,omitempty"`  // the last day this visit was counted
+	Back      bool            `json:"back,omitempty"`  // has come again after the first day
+	Fish      map[int][2]int  `json:"fish,omitempty"`  // kind: how many, biggest
+	Model     string          `json:"model,omitempty"` // their own model, by the hash of its file   // left something behind, so keep
 }
 
 type Entry struct {
@@ -231,4 +232,6 @@ type State struct {
 	Proj      map[string]*Project `json:"proj,omitempty"`
 	Cur       string              `json:"cur,omitempty"`
 	Catch     *Catch              `json:"catch,omitempty"`
+	NoModels  bool                `json:"nomodels,omitempty"`
+	BadModels map[string]bool     `json:"badmodels,omitempty"`
 }

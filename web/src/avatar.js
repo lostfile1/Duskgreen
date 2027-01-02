@@ -60,16 +60,22 @@ export class Avatar {
   setLook(look) {
     const key = look.join();
     if (key === this.key) return;
-    this.key = key; this.dispose();
+    this.key = key; this.drop();
     const [h, b, a, l] = parts(look).map(p => build(p));
     this.geos = [h, b, a, l];
     const mk = (g, x, y) => { const m = new THREE.Mesh(g, this.mat); m.position.set(x, y, 0); m.matrixAutoUpdate = true; this.g.add(m); return m; };
     this.body = mk(b, 0, .56); this.head = mk(h, 0, 1.2);
     this.armL = mk(a, -.29, 1.12); this.armR = mk(a, .29, 1.12); this.rod = new THREE.Mesh(ROD, this.mat); this.rod.visible = false; this.armR.add(this.rod); this.legL = mk(l, -.11, .58); this.legR = mk(l, .11, .58);
-    this.g.scale.setScalar([.82, .92, 1, 1.1][look[8] % 4]);
-    this.h = 1.8 * this.g.scale.x;
+    this.own = [this.body, this.head, this.armL, this.armR, this.legL, this.legR];
+    this.s0 = [.82, .92, 1, 1.1][look[8] % 4]; this.g.scale.setScalar(this.s0); this.h = 1.8 * this.s0;
+    if (this.skin) this.cover();
   }
-  dispose() { this.geos?.forEach(g => g.dispose()); this.g.clear(); }
+  drop() { this.geos?.forEach(g => g.dispose()); this.own?.forEach(m => m.removeFromParent()); }
+  dispose() { this.gone = true; this.unwear(); this.drop(); this.g.clear(); }
+  // A model of the person's own (skin.js) goes over the built-in body, which stays underneath to come back to.
+  wear(skin) { this.unwear(); this.skin = skin; this.g.add(skin.root); this.cover(); }
+  cover() { this.own.forEach(m => m.visible = false); this.g.scale.setScalar(1); this.skin.setHeight(1.8 * this.s0); this.h = this.skin.h; }
+  unwear() { if (!this.skin) return; this.skin.dispose(); this.skin = null; this.own.forEach(m => m.visible = true); this.g.scale.setScalar(this.s0); this.h = 1.8 * this.s0; }
   emote(v) { this.emo = v; this.emoT = 2.4; }
   // an: 0 idle 1 walk 2 run 3 air 4 sit 5 dance 6 lie down 7 fishing
   step(dt, an) {
@@ -82,7 +88,7 @@ export class Avatar {
     if (an === 4) { y = -.44; lL = lR = -1.5; aL = aR = -.5; }
     if (an === 5) { y = Math.abs(w) * .1; aL = -1.8 + w * .7; aR = -1.8 - w * .7; hz = w * .18; turn = Math.sin(s.t / 2) * .5; lL = w * .35; lR = -w * .35; }
     if (an === 6) { lean = -1.5; y = .25; }
-    if (an === 7) { aR = -1.25 + w * .03; aL = -.2; y = w * .006; } if (s.rod.visible !== (an === 7)) s.rod.visible = an === 7;
+    if (an === 7) { aR = -1.25 + w * .03; aL = -.2; y = w * .006; } if (s.rod.visible !== (an === 7 && !s.skin)) s.rod.visible = an === 7 && !s.skin;
     if (s.emoT > 0) {
       s.emoT -= dt; const f = Math.sin(s.emoT * 14);
       if (s.emo === 0) { aRz = 2.6 + f * .3; aR = 0; }
@@ -94,12 +100,13 @@ export class Avatar {
       if (s.emo === 6) { tilt = .8; hx = .3; }
       if (s.emo === 7) { aL = aR = -1.2; aLz = .5; aRz = -.5; }
     }
+    s.g.rotation.x += (lean - s.g.rotation.x) * k;
+    if (s.skin) return s.skin.pose({ aL, aR, lL, lR, y, tilt, hx, hz, aLz, aRz, turn }, k, dt, an);
     const L = (o, p, v) => o[p] += (v - o[p]) * k;
     L(s.armL.rotation, 'x', aL); L(s.armR.rotation, 'x', aR); L(s.armL.rotation, 'z', aLz); L(s.armR.rotation, 'z', aRz);
     L(s.legL.rotation, 'x', lL); L(s.legR.rotation, 'x', lR); L(s.body.rotation, 'x', tilt); L(s.head.rotation, 'x', hx); L(s.head.rotation, 'z', hz); L(s.head.rotation, 'y', an === 5 ? 0 : turn);
     s.body.rotation.y = an === 5 ? turn : 0;
     s.head.position.z = tilt * .5; s.armL.position.z = s.armR.position.z = tilt * .4;
     for (const [m, b] of [[s.body, .56], [s.head, 1.2], [s.armL, 1.12], [s.armR, 1.12], [s.legL, .58], [s.legR, .58]]) L(m.position, 'y', b + y - (m === s.head ? tilt * .16 : 0));
-    s.g.rotation.x += (lean - s.g.rotation.x) * k;
   }
 }

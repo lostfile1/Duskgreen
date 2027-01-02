@@ -97,6 +97,9 @@ func (b *builder) garden(from, fence int) {
 }
 
 func building(style int) []Piece {
+	if style < 0 { // bare ground, to build on from nothing
+		return []Piece{}
+	}
 	if style < 3 || style >= Styles {
 		return starter(max(0, min(style, 2)))
 	}

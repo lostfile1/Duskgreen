@@ -21,8 +21,8 @@ for (const f of readdirSync(new URL('../src', import.meta.url)).filter(f => f.en
 for (const m of read('public/index.html').matchAll(/data-tl?="([^"]+)"/g)) add(m[1]);
 JSON.parse(read('src/examples.json')).forEach(e => { add(e.n); add(e.about); });
 // what the town itself says
-const go = readdirSync(new URL('../../town', import.meta.url)).filter(f => f.endsWith('.go') && !f.endsWith('_test.go')).map(f => read('../town/' + f)).join('\n') + read('../main.go'), S = '"((?:[^"\\\\]|\\\\.)*)"', gap = s => { let i = 0; return JSON.parse(`"${s}"`).replace(/%[sd]/g, () => `{${i++}}`); };
-for (const r of [`t\\.toast\\(\\w+, ${S}`, `Kick\\(${S}\\)`, `return nil, ${S}`, `why = ${S}`, `bye\\(${S}\\)`, `return ${S}\\n`, `t\\.news\\([^\\n]*?, "\\w+", [^\\n]*?, ${S}`, `s :?= ${S}\\n`, `words_\\(${S}`, `t\\.earn\\([^\\n]*, ${S}\\)`, `"toast", "m": ${S}`]) for (const m of go.matchAll(new RegExp(r, 'g'))) { const k = gap(m[1]); if (/[a-z] [a-z]|[a-z]{3}/.test(k) && !/^(invite)$|"/.test(k)) add(k); }
+const go = readdirSync(new URL('../../town', import.meta.url)).filter(f => f.endsWith('.go') && !f.endsWith('_test.go')).map(f => read('../town/' + f)).join('\n') + read('../main.go') + read('../models.go'), S = '"((?:[^"\\\\]|\\\\.)*)"', gap = s => { let i = 0; return JSON.parse(`"${s}"`).replace(/%[sd]/g, () => `{${i++}}`); };
+for (const r of [`t\\.toast\\(\\w+, ${S}`, `Kick\\(${S}\\)`, `return nil, ${S}`, `why = ${S}`, `bye\\(${S}\\)`, `return ${S}\\n`, `t\\.news\\([^\\n]*?, "\\w+", [^\\n]*?, ${S}`, `s :?= ${S}\\n`, `words_\\(${S}`, `t\\.earn\\([^\\n]*, ${S}\\)`, `"toast", "m": ${S}`, `bad\\(w, [\\w.]+, ${S}`]) for (const m of go.matchAll(new RegExp(r, 'g'))) { const k = gap(m[1]); if (/[a-z] [a-z]|[a-z]{3}/.test(k) && !/^(invite)$|"/.test(k)) add(k); }
 for (const m of go.match(/var questions = \[\]string\{([\s\S]*?)\n\}/)[1].matchAll(new RegExp(S, 'g'))) add(m[1]);
 for (const m of go.matchAll(new RegExp(`logAct2?\\(c, ${S},`, 'g'))) add(m[1]);
 for (const m of go.match(/what := map\[string\]string\{([\s\S]*?)\}\[/)[1].matchAll(new RegExp(`: ${S}`, 'g'))) add(m[1]);

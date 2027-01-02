@@ -10,6 +10,7 @@ import { h, icon, $, ago, when, toast, copy, ask, save } from './ui.js';
 import { T, plural, said, lang, LANGS, setLang, firstLang, missing } from './i18n.js';
 import { social } from './social.js';
 import { places } from './places.js';
+import { skins } from './skins.js';
 
 const DEMO = !!window.DuskgreenDemo; setLang(firstLang());
 const low = s => lang.id === 'de' ? s : s.toLowerCase(), seed = i => low(T(SEEDS[i][0])); // German keeps its capitals
@@ -88,7 +89,7 @@ $('#enter').onsubmit = e => {
 const S4 = p => `${p.n}#${p.h.slice(0, 4)}`;
 function show(p) { if (p.av || p.id === S.id) return; p.av = new Avatar(p.l, W.body); p.tag = label([S4(p)], { size: 26, plate: false, fg: p.r ? '#ffd27a' : '#fff' }); p.tag.position.y = p.av.h + .34; W.scene.add(p.av.g, p.tag); p.x = p.tx ?? p.x; p.z = p.tz ?? p.z; }
 function hide(p) { if (!p.av) return; p.av.dispose(); p.av.g.removeFromParent(); p.tag.drop(); p.bub?.drop(); p.av = p.tag = p.bub = null; }
-function person(m) { const o = S.people.get(m.id); if (o) hide(o); const p = { id: m.id, h: m.h, n: m.n, l: m.l, r: m.r, home: m.home, x: m.x, y: m.y, z: m.z, tx: o?.tx ?? m.x, ty: o?.ty ?? m.y, tz: o?.tz ?? m.z, tyaw: o?.tyaw ?? 0, an: 0 }; S.people.set(m.id, p); }
+function person(m) { const o = S.people.get(m.id); if (o) hide(o); const p = { id: m.id, h: m.h, n: m.n, l: m.l, r: m.r, mdl: m.mdl || '', home: m.home, x: m.x, y: m.y, z: m.z, tx: o?.tx ?? m.x, ty: o?.ty ?? m.y, tz: o?.tz ?? m.z, tyaw: o?.tyaw ?? 0, an: 0 }; S.people.set(m.id, p); }
 const others = () => [...S.people.values()].filter(p => p.id !== S.id);
 const now = () => net.now() / 1000;
 
@@ -96,7 +97,7 @@ const on = {
   welcome(m) {
     for (const p of S.people.values()) hide(p); S.people.clear();
     for (const id of [...W.homes.keys()]) W.dropHome(id, true); W.data.clear(); loading.clear();
-    Object.assign(S, { id: m.id, h: m.h, home: m.home, role: m.role, town: m.town, events: m.events || [], music: m.music, blooms: m.blooms, thirsty: m.thirsty || [], in: true, vapid: m.vapid || '', quiet: m.quiet || 0, fish: m.fish || {}, catch: m.catch, stats: null, noecho: m.noecho, staff: { reports: m.reports || [], bans: m.bans || {}, invite: m.invite || '', list: m.list || {}, noscripts: m.noscripts } });
+    Object.assign(S, { id: m.id, h: m.h, home: m.home, role: m.role, town: m.town, events: m.events || [], music: m.music, blooms: m.blooms, thirsty: m.thirsty || [], in: true, vapid: m.vapid || '', quiet: m.quiet || 0, fish: m.fish || {}, catch: m.catch, stats: null, noecho: m.noecho, staff: { reports: m.reports || [], bans: m.bans || {}, invite: m.invite || '', list: m.list || {}, noscripts: m.noscripts, nomodels: m.nomodels, models: m.hasmodels } });
     W.clockOff = net.off / 1000; m.people.forEach(person); m.homes.forEach(x => W.setHead(x));
     const self = S.people.get(m.id); Object.assign(me, { x: self.x, y: self.y, z: self.z, vy: 0, sit: null }); me.sent = '';
     if (store.get('keep')) { store.set('keep', null); store.set('name', self.n); look = [...self.l]; store.set('look', JSON.stringify(look)); me.av.setLook(look); }
@@ -170,6 +171,7 @@ const on = {
 const X = { S, W, me, cam, net, DEMO, now: () => now(), others: () => others(), goto_: m => goto_(m), open: (...a) => open(...a), closeSheet: () => closeSheet(), refresh: id => refresh(id), form: (...a) => form(...a), stroke: (...a) => stroke(...a), link: id => link(id), line: (...a) => line(...a), dock: () => dock(), chatTo: () => chatTo(), startBuild: () => startBuild(), housePicker: f => housePicker(f), openRebuild: id => openRebuild(id), openEvents: c => openEvents(c), openHist: id => { S.hist = null; openHist(id); }, openPerson: H => openPerson(H), B: (...a) => B(...a), item: (...a) => item(...a), get sheet() { return sheet; }, get panel() { return panel; }, get panelArg() { return panelArg; }, get building() { return !!build_; } };
 const soc = social(X); Object.assign(on, soc.on);
 X.gameOn = () => soc.playing(); X.prompt = () => prompt_(); const pl = places(X); Object.assign(on, pl.on);
+const sk = skins(X); Object.assign(on, sk.on); { const w = on.welcome; on.welcome = m => { w.call(on, m); S.models = m.models | 0; S.mdl = m.mdl || ''; sk.arrive(); }; }
 const clubHome = hm => !!hm?.club && soc.inClub(hm.club), canBuild = (hm, d) => hm.id === S.home || clubHome(hm) || (hm.pub && !!S.role) || !!d?.b.some(b => b.h === S.h);
 function endRun() { run = null; W.lightLantern(-1); if (ghostRun) { ghostRun.av.dispose(); ghostRun.av.g.removeFromParent(); ghostRun = null; } }
 const nameOf = x => S.friends.f.find(f => f.h === x)?.n || [...S.people.values()].find(p => p.h === x)?.n || 'someone';
@@ -366,10 +368,11 @@ function openPerson(H) {
     f && S.home ? B(mine?.b.some(b => b.h === H) ? T('Stop them building at your place') : T('Let them build at your place'), () => { net.send({ t: 'home', a: 'builder', h: H, on: !mine?.b.some(b => b.h === H) }); toast(T('Done.')); }) : null,
     f && S.coins ? B(T('Give them candles'), () => { const n = h('input', { id: 'gv', type: 'number', min: 1, max: S.coins, value: Math.min(5, S.coins) }); form(T`How many? You have ${S.coins}.`, [n], T('Give'), () => { net.send({ t: 'trade', a: 'give', h: H, v: +n.value | 0 }); }); }) : null,
     ...(f ? soc.inviteTo(H) : []),
+    p?.mdl && sk.can() ? B(sk.isPlain(H) ? T('Show their own model') : T('Show their built-in look instead'), () => { sk.setPlain(H, !sk.isPlain(H)); openPerson(H); }) : null,
     f ? B(T('End the friendship'), () => ask(T`End your friendship with ${n}?`, T('End it'), () => { net.send({ t: 'friend', a: 'drop', h: H }); closeSheet(); })) : null),
     h('h3', {}, T('If something is wrong')), h('p', { class: 'dim' }, T('Blocking works both ways and takes effect at once: you vanish from each other completely.')),
     h('div', { class: 'row' }, B(T('Block'), () => { net.send({ t: 'block', h: H, on: true }); closeSheet(); toast(T`You and ${n} can no longer see or hear each other.`); }, 'bad'), B(T('Report to the host'), () => reportBox(H, n), 'quiet')),
-    S.role && H !== S.h ? [h('h3', {}, T('Host')), h('div', { class: 'seg' }, B(T('Mute 1 hour'), () => net.send({ t: 'host', a: 'mute', h: H, v: 60 })), B(T('Unmute'), () => net.send({ t: 'host', a: 'mute', h: H, v: 0 })), B(T('Send out'), () => net.send({ t: 'host', a: 'kick', h: H })), B(T('What they did'), () => openLog(H)), B(T('Undo their building'), () => ask(T`Take back everything ${n} built, changed or removed in other people’s homes?`, T('Take it back'), () => net.send({ t: 'host', a: 'undo', h: H }))), B(T('Clear their marks'), () => ask(T`Remove everything ${n} drew and wrote?`, T('Remove it'), () => net.send({ t: 'host', a: 'clean', h: H }))), B(T('Ban'), () => ask(T`Ban ${n}? Their home is packed away and what they drew and wrote is removed.`, T('Ban'), () => { net.send({ t: 'host', a: 'ban', h: H }); closeSheet(); })), S.role === 'host' ? B(p?.r === 'helper' ? T('Remove as helper') : T('Make a helper'), () => net.send({ t: 'host', a: 'role', h: H, on: p?.r !== 'helper' })) : null)] : null], { arg: H });
+    S.role && H !== S.h ? [h('h3', {}, T('Host')), h('div', { class: 'seg' }, B(T('Mute 1 hour'), () => net.send({ t: 'host', a: 'mute', h: H, v: 60 })), B(T('Unmute'), () => net.send({ t: 'host', a: 'mute', h: H, v: 0 })), B(T('Send out'), () => net.send({ t: 'host', a: 'kick', h: H })), B(T('What they did'), () => openLog(H)), p?.mdl ? B(T('Remove their model'), () => ask(T`Take ${n}’s model out of this town? Nobody can wear that file here again.`, T('Remove'), () => net.send({ t: 'host', a: 'unmodel', h: H }))) : null, B(T('Undo their building'), () => ask(T`Take back everything ${n} built, changed or removed in other people’s homes?`, T('Take it back'), () => net.send({ t: 'host', a: 'undo', h: H }))), B(T('Clear their marks'), () => ask(T`Remove everything ${n} drew and wrote?`, T('Remove it'), () => net.send({ t: 'host', a: 'clean', h: H }))), B(T('Ban'), () => ask(T`Ban ${n}? Their home is packed away and what they drew and wrote is removed.`, T('Ban'), () => { net.send({ t: 'host', a: 'ban', h: H }); closeSheet(); })), S.role === 'host' ? B(p?.r === 'helper' ? T('Remove as helper') : T('Make a helper'), () => net.send({ t: 'host', a: 'role', h: H, on: p?.r !== 'helper' })) : null)] : null], { arg: H });
 }
 function reportBox(H, n) { const i = h('textarea', { rows: 3, maxLength: 300, id: 'why' }); open('report', T`Report ${n}`, [h('label', { htmlFor: 'why' }, T('What happened?')), i, h('p', { class: 'dim' }, T('The host also gets the last few messages said near you.')), B(T('Send report'), () => { net.send({ t: 'report', h: H, m: i.value }); closeSheet(); })]); }
 
@@ -377,13 +380,14 @@ const HOUSES = [['Cottage', 'Fireplace, sofa, red roof'], ['Workshop', 'Desk wit
 // Every building with its picture. The town sends the pieces once; the drawing is done here.
 let houseShots = null, houseAsked = null;
 function housePicker(pick) {
-  const box = h('div', { class: 'houses' }, ...HOUSES.map(([a, b], i) => h('button', { onclick: () => pick(i) }, h('img', { alt: '', src: houseShots?.[i] }), h('b', {}, T(a)), h('small', {}, T(b)))));
-  if (!houseShots) { houseAsked = () => box.querySelectorAll('img').forEach((e, i) => e.src = houseShots[i]); net.send({ t: 'styles' }); }
+  const bare = document.createElement('canvas'), x = bare.getContext('2d'); bare.width = bare.height = 168; x.fillStyle = '#c9d5f3'; x.fillRect(0, 0, 168, 168); x.fillStyle = '#6f9a63'; x.beginPath(); x.moveTo(84, 62); x.lineTo(156, 100); x.lineTo(84, 138); x.lineTo(12, 100); x.fill(); x.fillStyle = '#8a5a3c'; for (const [a, b] of [[84, 62], [156, 100], [84, 138], [12, 100]]) x.fillRect(a - 2, b - 16, 4, 18);
+  const box = h('div', { class: 'houses' }, h('button', { onclick: () => pick(-1) }, h('img', { alt: '', src: bare.toDataURL() }), h('b', {}, T('Empty lot')), h('small', {}, T('Bare ground. Build it all yourself.'))), ...HOUSES.map(([a, b], i) => h('button', { onclick: () => pick(i) }, h('img', { alt: '', src: houseShots?.[i] }), h('b', {}, T(a)), h('small', {}, T(b)))));
+  if (!houseShots) { houseAsked = () => box.querySelectorAll('img').forEach((e, i) => { if (i) e.src = houseShots[i - 1]; }); net.send({ t: 'styles' }); }
   return box;
 }
 function openRebuild(id) {
   open('rebuild', T('Another building'), [h('p', {}, T('This replaces the whole home, inside and garden too. Save a copy first if you want to keep what is there.')), id === S.home && !DEMO ? h('p', {}, B(T('Save a copy'), () => getExport('file', m => save('my-duskgreen-home.json', homeFile(m), 'application/json')), 'quiet')) : null,
-    housePicker(i => ask(T`Replace everything here with this one: ${T(HOUSES[i][0])}?`, T('Replace'), () => { net.send({ t: 'home', a: 'style', id, v: i }); closeSheet(); }))], { wide: true });
+    housePicker(i => ask(i < 0 ? T('Clear everything here, down to bare ground?') : T`Replace everything here with this one: ${T(HOUSES[i][0])}?`, i < 0 ? T('Clear it') : T('Replace'), () => { net.send({ t: 'home', a: 'style', id, v: i }); closeSheet(); }))], { wide: true });
 }
 function openHome() {
   if (!S.home) {
@@ -466,6 +470,13 @@ function paintSeq() { const t = tune(mus.id); if (!seq?.isConnected || !t) retur
 const EMOTES = ['Wave', 'Laugh', 'Clap', 'Cheer', 'Nod', 'Shake head', 'Bow', 'Open arms'];
 function openEmotes() { if (panel === 'emote') return closeSheet(); open('emote', T('Gestures'), [h('div', { class: 'seg' }, ...EMOTES.map((n, i) => B(T(n), () => { net.send({ t: 'emote', v: i }); if (innerWidth < 700) closeSheet(); }))), h('p', {}), h('div', { class: 'seg' }, B(T('Dance'), () => { me.pose = 5; closeSheet(); }), B(T('Sit'), () => { me.pose = 4; closeSheet(); }), B(T('Lie down'), () => { me.pose = 6; closeSheet(); }))]); }
 
+function modelBox() {
+  if (!sk.can()) return null;
+  const f = h('input', { type: 'file', accept: '.vrm,.glb,model/gltf-binary', hidden: true, id: 'mf', onchange: () => { if (f.files[0]) sk.choose(f.files[0]); f.value = ''; } });
+  return [h('h3', {}, T('Your own model')), h('p', { class: 'dim' }, T`Wear a VRM or GLB model of your own instead of the built-in look. Up to ${S.models >> 20} MB. Only use a model you have the right to use. The host can take it out of the town.`), f,
+    S.mdl ? h('p', {}, h('b', {}, T`Wearing: ${sk.name || T('your model')}`)) : null, h('div', { class: 'row' }, B(S.mdl ? T('Choose another file') : T('Choose a file'), () => f.click()), S.mdl ? B(T('Take it off'), sk.off, 'quiet') : null),
+    h('label', {}, T('Other people’s own models')), h('div', { class: 'seg' }, ...[T('Show'), T('Hide')].map((n, i) => B(n, () => { sk.show(!i); openYou(); }, sk.showing() === !i ? 'on' : ''))), h('p', { class: 'dim' }, T('Hidden, everyone has the built-in look. You can also do this for one person, from their card.'))];
+}
 function openYou() {
   const nm = h('input', { id: 'yn', value: store.get('name') || '', maxLength: 24, onchange: e => { if (e.target.value.trim()) { store.set('name', e.target.value.trim()); sendLook(); } } });
   const sendLook = () => { store.set('look', JSON.stringify(look)); me.av.setLook(look); clearTimeout(sendLook.t); sendLook.t = setTimeout(() => net.send({ t: 'look', n: store.get('name'), look }), 350); };
@@ -473,7 +484,7 @@ function openYou() {
     : h('div', { class: 'pickrow' }, h('button', { 'aria-label': T`Previous ${T(k.n)}`, onclick: e => step(e, i, -1) }, '‹'), h('span', {}, h('b', {}, T(k.n)), h('br'), h('span', {}, T(k.of[look[i]]))), h('button', { 'aria-label': T`Next ${T(k.n)}`, onclick: e => step(e, i, 1) }, '›')));
   const step = (e, i, d) => { const n = LOOK[i].of.length; look[i] = (look[i] + d + n) % n; e.target.parentNode.querySelector('span span').textContent = T(LOOK[i].of[look[i]]); sendLook(); };
   const sec = (...x) => x; cam.face = true; const lg = h('select', { id: 'lg', onchange: () => { useLang(lg.value); openYou(); } }, ...Object.entries(LANGS).map(([k, n]) => h('option', { value: k }, n))); lg.value = lang.id;
-  open('you', T('You'), [h('label', { htmlFor: 'yn' }, T('Name')), nm, h('p', { class: 'dim' }, T`Shown as ${store.get('name')}#${(S.h || '').slice(0, 4)}. The part after # comes from your key, so nobody can pretend to be you.`), h('label', { htmlFor: 'lg' }, T('Language')), lg, h('p', { style: 'margin-top:14px' }, B(T('Collection book'), pl.openBook), ' ', B(T('Built by the town'), pl.openProjects, 'quiet')), h('h3', {}, T('Look|style')), B(T('Surprise me'), () => { look = randomLook(); sendLook(); openYou(); }), ...rows.flat(),
+  open('you', T('You'), [h('label', { htmlFor: 'yn' }, T('Name')), nm, h('p', { class: 'dim' }, T`Shown as ${store.get('name')}#${(S.h || '').slice(0, 4)}. The part after # comes from your key, so nobody can pretend to be you.`), h('label', { htmlFor: 'lg' }, T('Language')), lg, h('p', { style: 'margin-top:14px' }, B(T('Collection book'), pl.openBook), ' ', B(T('Built by the town'), pl.openProjects, 'quiet')), modelBox(), h('h3', {}, T('Look|style')), B(T('Surprise me'), () => { look = randomLook(); sendLook(); openYou(); }), ...rows.flat(),
     DEMO ? null : h('p', {}, B(T('Save my avatar as GLB'), async () => save('duskgreen-avatar.glb', await glbAvatar(me.av), 'model/gltf-binary'), 'quiet')),
     S.vr ? [h('h3', {}, T('Headset')), h('p', { class: 'dim' }, T('Left stick walks, right stick turns, trigger uses things, A jumps.')), B(T('Enter in VR'), startVR)] : null,
     h('h3', {}, T('Sound')), h('input', { type: 'range', min: 0, max: 100, value: snd.audio.vol * 100, 'aria-label': T('Volume'), oninput: e => { snd.volume(e.target.value / 100); store.set('vol', e.target.value); } }),
@@ -490,14 +501,14 @@ function hostBox() {
   return [h('h3', {}, S.role === 'host' ? T('You are the host') : T('You are a helper')), s.reports?.length ? h('ul', {}, ...s.reports.map(r => item(T`${r.by} about ${r.name}: ${r.why || T('no details')}`, r.lines?.join('\n'), B(T('Person'), () => openPerson(r.about), 'quiet'), B(T('Done'), () => net.send({ t: 'host', a: 'done', id: r.id }))))) : h('p', { class: 'dim' }, T('No reports.')),
     S.role === 'host' ? [h('label', { htmlFor: 'tn' }, T('Town name')), tn, h('label', { htmlFor: 'tt' }, T('Note everyone sees on arrival')), nt, h('p', {}, B(T('Save'), () => { net.send({ t: 'host', a: 'name', n: tn.value, m: nt.value }); toast(T('Saved.')); })), h('label', { htmlFor: 'ru' }, T('House rules, shown before anyone comes in')), ru, h('p', {}, B(T('Save rules'), () => { net.send({ t: 'host', a: 'rules', m: ru.value }); toast(T('Saved. Everyone sees them the next time they come in.')); })), h('label', { htmlFor: 'iv' }, T('Invite code')), iv, h('p', {}, B(T('Set code'), () => { net.send({ t: 'host', a: 'invite', m: iv.value }); iv.blur(); toast(iv.value ? T('Newcomers now need that code. Links you copy include it.') : T('Anyone can come in.')); }))] : null,
     S.role === 'host' ? (() => { const g = h('input', { id: 'gu', placeholder: 'https://town.example.org', autocomplete: 'off' }); return [h('h3', {}, T('Gates to other towns')), S.gates?.length ? h('ul', {}, ...S.gates.map(x => item(x.n, x.url, B(T('Close'), () => { net.send({ t: 'host', a: 'ungate', m: x.url }); }, 'quiet')))) : null, g, h('p', {}, B(T('Open a gate'), () => { net.send({ t: 'host', a: 'gate', m: g.value }); g.blur(); }))]; })() : null,
-    S.role === 'host' ? publicPart() : null, S.role === 'host' ? townList() : null, h('h3', {}, T('Watching over')), h('div', { class: 'seg', style: 'margin-bottom:10px' }, B(T('Visitors'), () => { S.stats = null; pl.openStats(); }), B(T('Town log'), () => { S.log = null; openLog(''); }), S.role === 'host' ? B(s.noscripts ? T('Switch computers on') : T('Switch computers off'), () => net.send({ t: 'host', a: 'scripts', on: !!s.noscripts })) : null),
+    S.role === 'host' ? publicPart() : null, S.role === 'host' ? townList() : null, h('h3', {}, T('Watching over')), h('div', { class: 'seg', style: 'margin-bottom:10px' }, B(T('Visitors'), () => { S.stats = null; pl.openStats(); }), B(T('Town log'), () => { S.log = null; openLog(''); }), S.role === 'host' ? B(s.noscripts ? T('Switch computers on') : T('Switch computers off'), () => net.send({ t: 'host', a: 'scripts', on: !!s.noscripts })) : null, S.role === 'host' && s.models ? B(s.nomodels ? T('Allow own models') : T('Stop own models'), () => net.send({ t: 'host', a: 'models', on: !!s.nomodels })) : null),
     B(T('Wipe the drawing wall'), () => ask(T('Wipe the whole wall?'), T('Wipe it'), () => net.send({ t: 'host', a: 'wipe' })), 'quiet'), Object.keys(s.bans || {}).length ? [h('h3', {}, T('Banned')), h('ul', {}, ...Object.entries(s.bans).map(([k, b]) => item(b.name, null, B(T('Unban'), () => net.send({ t: 'host', a: 'unban', h: k }), 'quiet'))))] : null];
 }
 
 function publicPart() {
   const L = [...W.homes.values()].filter(x => x.pub);
   return [h('h3', {}, T('Public buildings')), h('p', { class: 'dim' }, T('Places that belong to the town: a café, a library, a hall. Anyone can come in, plans can be held there, and what their machines earn goes towards what the town is building.')), L.length ? h('ul', {}, ...L.map(x => item(x.n, null, B(T('Open'), () => openVisit(x.id), 'quiet')))) : null,
-    h('p', {}, B(T('Add a public building'), () => open('pubnew', T('Add a public building'), housePicker(v => { const n = h('input', { id: 'pb', maxLength: 40, value: T(HOUSES[v][0]) }); form(T('What is it called?'), [n], T('Open it'), () => { if (!n.value.trim()) { n.focus(); return false; } net.send({ t: 'host', a: 'public', v, n: n.value }); closeSheet(); }); }), { wide: true })))];
+    h('p', {}, B(T('Add a public building'), () => open('pubnew', T('Add a public building'), housePicker(v => { const n = h('input', { id: 'pb', maxLength: 40, value: v < 0 ? '' : T(HOUSES[v][0]) }); form(T('What is it called?'), [n], T('Open it'), () => { if (!n.value.trim()) { n.focus(); return false; } net.send({ t: 'host', a: 'public', v, n: n.value }); closeSheet(); }); }), { wide: true })))];
 }
 
 function townList() {
@@ -743,4 +754,4 @@ function music() {
 if (store.get('vol') !== null) snd.volume(store.get('vol') / 100);
 document.fonts?.load('700 30px Overpass').finally(() => { W.board(T('What brings you here?')); W.r.setAnimationLoop(tick); if (travelling && /^https?:\/\//.test(travelling)) { travel(travelling); } net.open(); });
 navigator.xr?.isSessionSupported?.('immersive-vr').then(y => S.vr = y).catch(() => {});
-window.duskgreen = { soc, pl, lang, missing: () => [...missing], setLang: useLang, S, W, me, cam, net, keys, get build() { return build_; }, KINDS }; // for the curious, and the tests
+window.duskgreen = { soc, pl, sk, open_you: () => openYou(), open_home: () => openHome(), lang, missing: () => [...missing], setLang: useLang, S, W, me, cam, net, keys, get build() { return build_; }, KINDS }; // for the curious, and the tests

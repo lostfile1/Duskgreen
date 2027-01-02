@@ -101,6 +101,34 @@ library, a hall. Anyone can walk in, plans can be held there, and only the
 host and helpers can build in them. Whatever their vending machines earn goes
 towards the town's current project.
 
+### People's own models
+
+Under **You**, anyone can wear a model of their own instead of the built-in
+look: a `.vrm` file (VRoid Studio and most avatar tools make these) or a plain
+`.glb`. VRM models walk, sit, wave and blink; a plain GLB plays its own
+animations if they are named idle, walk, run, jump, sit or dance, and
+otherwise glides.
+
+- Every model is brought to the normal height, so nobody can be a giant.
+- The town checks a file before keeping it: one self-contained file, at most
+  150,000 triangles, 16 MB unless you change it with `-model-mb` (0 switches
+  the feature off). `-model-space-mb` caps the disk all models may use (2048).
+- Each visitor can hide other people's models, for everyone or for one person.
+  Phones load fewer of them, and only for people close by.
+- The host can switch own models off under **You**, or take one person's
+  model out of the town from their card; that file cannot be worn there again.
+- Files live in `duskgreen-data/models` and are **not** in the daily backup:
+  everyone keeps their own copy in their browser and sends it again if needed.
+- You are hosting what people upload. The page reminds them to use only
+  models they have the right to use, and points it out when a VRM's licence
+  says only its author may wear it, but it cannot judge that for you.
+
+### Empty lots
+
+Anyone choosing a home can take **Empty lot** instead of a building: bare
+ground to build on from nothing. An existing home can be cleared the same way
+under Home, Another building.
+
 ### House rules
 
 Under **You**, the host can write rules that newcomers see and agree to before
@@ -193,6 +221,9 @@ prints them cannot spoil the others.
 - The list of towns shows places run by strangers. Being on it is not a
   recommendation.
 - VR has been tested with an emulated headset, not a real one.
+- Own models have been tried with one real VRM 1.0 model and with generated
+  test files. Models from other tools may sit, walk or scale oddly.
+  Compressed models (Draco, Meshopt, Basis) are refused.
 
 ## Build it
 
@@ -200,7 +231,7 @@ Go 1.24 or newer, and Node for the client.
 
     cd web && npm install && node build.mjs && cd .. && go build -o duskgreen .
     go test ./...
-    ./build.sh 0.5.0                       # downloads for every system, in release/
+    ./build.sh 0.6.0                       # downloads for every system, in release/
     go run ./cmd/crowd -n 200 -for 1m      # fill a test town (start it with -proxy)
 
 `town/` is the whole world and knows nothing of networks; `ws/` is the

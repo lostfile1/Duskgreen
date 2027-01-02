@@ -58,6 +58,9 @@ jobs:
       - name: Games, clubs, photos, languages and captions
         working-directory: web
         run: CHROME=$(which google-chrome) node test/together.mjs ../duskgreen
+      - name: Own models and empty lots
+        working-directory: web
+        run: CHROME=$(which google-chrome) node test/models.mjs ../duskgreen
   installer:
     runs-on: ubuntu-latest
     steps:

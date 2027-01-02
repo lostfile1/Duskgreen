@@ -101,6 +101,9 @@ type Town struct {
 	told      map[string]*bucket
 	game      *game
 	Listen    func(frames [][]byte, done func(string)) // turns speech into text; must not block. nil: no captions
+	HasModel  func(hash string) bool                   // whether the keeper of model files has this one. nil: no own models
+	ModelMax  int                                      // the biggest model taken, in bytes
+	uploads   map[string]upload
 	listening int
 	Meet      func(url string) bool // ask a town whether it wants to be listed
 	Log       []Act
@@ -500,7 +503,7 @@ func (t *Town) toHome(h *Home, v any) {
 // ---- views ----
 
 func (t *Town) face(c *Client) obj {
-	return obj{"id": c.ID, "h": c.H, "n": c.P.Name, "l": c.P.Look, "r": c.P.Role, "home": c.P.Home,
+	return obj{"id": c.ID, "h": c.H, "n": c.P.Name, "l": c.P.Look, "r": c.P.Role, "home": c.P.Home, "mdl": t.modelOf(c.P),
 		"x": round2(c.x), "y": round2(c.y), "z": round2(c.z)}
 }
 
@@ -777,12 +780,13 @@ func (t *Town) Join(peer Peer, r JoinReq) (*Client, string) {
 	w := obj{"t": "welcome", "id": c.ID, "h": h, "new": isNew, "now": now.UnixMilli(), "town": obj{"name": t.St.Name, "note": t.St.Note, "rules": t.St.Rules, "closed": t.St.Invite != ""},
 		"homes": homes, "people": people, "wall": pack4(t.St.Wall), "music": t.St.Music, "events": t.eventsView(c), "news": news, "mail": mail,
 		"lanterns": Lanterns, "score": t.St.Score, "ball": t.ball[:3], "echoes": t.echoesView(c), "away": now.Unix() - p.Seen, "blooms": p.Blooms,
-		"noecho": p.NoEcho, "role": p.Role, "home": p.Home, "thirsty": t.thirsty(c), "vapid": t.VAPID, "quiet": p.Quiet, "subs": len(p.Subs), "coins": p.Coins, "gates": t.St.Gates, "from": p.From, "apart": apart, "kinds": KindCount, "capts": t.Listen != nil, "fish": p.Fish, "catch": t.St.Catch}
+		"noecho": p.NoEcho, "role": p.Role, "home": p.Home, "thirsty": t.thirsty(c), "vapid": t.VAPID, "quiet": p.Quiet, "subs": len(p.Subs), "coins": p.Coins, "gates": t.St.Gates, "from": p.From, "apart": apart, "kinds": KindCount, "capts": t.Listen != nil, "fish": p.Fish, "catch": t.St.Catch, "mdl": t.modelOf(p), "models": t.modelLimit()}
 	if isNew {
 		w["away"] = 0
 	}
 	if p.Role != "" {
 		w["reports"], w["bans"], w["invite"], w["list"], w["noscripts"] = t.St.Reports, t.St.Bans, t.St.Invite, t.listState(), t.St.NoScripts
+		w["nomodels"], w["hasmodels"] = t.St.NoModels, t.ModelMax > 0 && t.HasModel != nil
 	}
 	t.send(c, w)
 	t.send(c, t.boardView(c))
